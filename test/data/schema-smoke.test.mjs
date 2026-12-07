@@ -50,6 +50,12 @@ describe('actor schemas', () => {
     expect(keys(VehicleModel)).not.toContain('healthStat');
   });
 
+  it('gives each Crawler its own achievements array', () => {
+    const field = PcModel.defineSchema().achievements;
+    expect(field.initial()).toEqual([]);
+    expect(field.initial()).not.toBe(field.initial());
+  });
+
   it('stats has exactly the 5 STATS, each with base initial 1', () => {
     const { stats } = CreatureModel.defineSchema();
     expect(Object.keys(stats.fields)).toEqual(STATS);

@@ -2,7 +2,9 @@
 
 An official Foundry VTT **v14** game system. System id: `dungeon-crawler-carl`
 
-Actor types: **Crawler** (`pc`), **Mob** (`mob`), and **Vehicle / Mount** (`vehicle`). Item types: weapon, skill, spell, gear.
+Actor types: **Crawler** (`pc`), **Mob** (`mob`), and **Vehicle / Mount** (`vehicle`). Item types: weapon, skill, spell, gear, attack, race, class.
+
+On Crawler sheets, select the **Hotlist** header to hide or show its shortcuts. The collapsed state is saved on the Crawler.
 
 ## Install
 

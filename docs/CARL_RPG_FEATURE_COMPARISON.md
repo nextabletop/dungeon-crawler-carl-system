@@ -80,8 +80,8 @@ Reference: [achievement library](https://github.com/SobranDM/carl-rpg/blob/45e90
 
 | Feature | Target status and work needed |
 | --- | --- |
-| Achievement library | **Missing:** GM-managed definitions, grade, category, description, reward, searchable editor and award/revoke workflow. Preserve GM-only secrets. |
-| Achievement notifications | **Missing:** owner-specific splash, including delivery after reconnect; optional public chat post and a per-Crawler history. |
+| Achievement library | **Partial:** Crawler sheets have an Achievements tab for manually maintained names and notes. GM-managed definitions, grade, category, reward, searchable editor and award/revoke workflow remain missing. Preserve GM-only secrets. |
+| Achievement notifications | **Partial:** Crawlers can keep a manual achievement list. Owner-specific splash, delivery after reconnect and optional public chat posts remain missing. |
 | Unopened loot boxes | **Missing:** award boxes from achievements, boss kills or GM; hide contents from players and allow the GM to prepare contents or defer random generation. |
 | Box and magic-item generation | **Missing:** tier/theme tables, consumables, gold, magic item choices and working item bonuses; support GM-controlled table overrides. Confirm reference defaults that are developer interpretations rather than prescribed rules. |
 | Group opening | **Missing:** synchronized one-Crawler-at-a-time reveal, owner/GM actions, GM skip/end and delivery of contents to inventory. Handle reconnects, simultaneous clicks and failures without duplicate awards. |
