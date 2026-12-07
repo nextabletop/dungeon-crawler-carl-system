@@ -988,7 +988,7 @@ describe('skill and spell authored metadata templates', () => {
   const list = readFileSync(new URL('../../templates/actor/partials/skill-list.hbs', import.meta.url), 'utf8');
   const row = readFileSync(new URL('../../templates/actor/partials/item-row.hbs', import.meta.url), 'utf8');
   const description = readFileSync(new URL('../../templates/item/partials/description.hbs', import.meta.url), 'utf8');
-  const upgrades = readFileSync(new URL('../../templates/item/upgrades.hbs', import.meta.url), 'utf8');
+  const upgrades = readFileSync(new URL('../../templates/item/upgrade-tiers.hbs', import.meta.url), 'utf8');
 
   it('combines Crawler and Mob lists and preserves per-row casting and spell metadata', () => {
     const pc = readFileSync(new URL('../../templates/actor/pc/skills.hbs', import.meta.url), 'utf8');
@@ -1023,8 +1023,13 @@ describe('skill and spell authored metadata templates', () => {
     expect(list).not.toContain('dcc-skill-summary-notes');
     expect(list).not.toContain('{{notes}}');
     expect(description).toContain('{{descriptionLabel}}');
-    expect(upgrades).toContain('systemFields.upgrades value=systemSource.upgrades');
+    expect(upgrades).toContain('system.upgradeTiers.{{index}}.description');
     expect(list).not.toContain('upgrades');
+  });
+
+  it('labels each Rank Upgrade description and only shows additional notes when populated', () => {
+    expect(upgrades).toMatch(/<label for="{{@root\.rootId}}-upgrade-{{index}}-description">{{localize "DCC\.Item\.FIELDS\.description\.label"}}<\/label>\s*<textarea[^>]+name="system\.upgradeTiers\.{{index}}\.description"/);
+    expect(upgrades).toMatch(/{{#if upgradeNotes}}\s*<div class="form-group dcc-upgrade-extra">[\s\S]*?name="system\.upgradeNotes"/);
   });
 
   it('displays a dash for Passive Skill and Spell Stat & Mod while keeping no-roll actions', () => {
@@ -1065,8 +1070,14 @@ describe('skill and spell authored metadata templates', () => {
     expect(css).toContain('grid-template-areas: "name rank stat type roll used ctl";');
     expect(css).toContain('"name    rank    stat    type    roll    used    ctl"');
     expect(css).toContain('grid-template-areas: "name rank type roll mods ctl";');
+  });
+
+  it('places Skill and Spell modifier toggles above Effects and keeps other flags together', () => {
+    const effects = readFileSync(new URL('../../templates/item/effects.hbs', import.meta.url), 'utf8');
+    expect(effects).toMatch(/{{#if showModifierToggle}}[\s\S]*?systemFields\.enabled value=systemSource\.enabled[\s\S]*?{{\/if}}[\s\S]*?DCC\.Effect\.Header/);
     for (const template of [skill, spell]) {
-      expect(template).toContain('systemFields.enabled value=systemSource.enabled');
+      expect(template).not.toContain('systemFields.enabled');
+      expect(template).toMatch(/dcc-item-flags--skill[\s\S]*?systemFields\.isAttack[\s\S]*?systemFields\.mark[\s\S]*?systemFields\.onHotlist/);
     }
   });
 

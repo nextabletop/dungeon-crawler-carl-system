@@ -95,7 +95,10 @@ describe('configurable starting Gear', () => {
     const gear = await dropConfigurableGear(actor, template('accessory'),
       options({ slot: 'hands', choice: 0 }, sourcePack('Climbing')));
     const skill = actor.items.contents.find(item => item.type === 'skill');
-    expect(skill).toMatchObject({ name: 'Climbing', system: { rank: 0 } });
+    expect(skill).toMatchObject({
+      name: 'Climbing', system: { rank: 0 }, flags: { [scope]: { temporaryGearSkill: true } },
+    });
+    expect(gear.flags[scope].gearSkillGrant).toMatchObject({ name: 'Climbing', skillId: skill.id });
     expect(gear.effects[0].system.changes[1].key).toBe(`item-id:${skill.id}:rank`);
   });
 

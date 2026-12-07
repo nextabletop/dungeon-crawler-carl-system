@@ -6,6 +6,7 @@ import { inlineFieldValue, inlineEditTarget, isBlankHTML, richTextFieldNames, en
 import { skillPotionBonus, useSkillPotion } from '../rules/skill-potion.mjs';
 import { choosePotionSkill } from './skill-potion.mjs';
 import { ACCESSORY_CHOICES, ARMOR_QUALITIES, ARMOR_RESISTANCES, ARMOR_SKILLS, dropConfigurableGear } from '../rules/configurable-gear.mjs';
+import { syncGearSkills } from '../rules/gear-skills.mjs';
 
 const { HandlebarsApplicationMixin } = foundry.applications.api;
 
@@ -356,6 +357,7 @@ export default class DCCActorSheetBase extends HandlebarsApplicationMixin(foundr
     this.element.addEventListener('close', event => {
       if (event.target.matches?.('.dcc-bio prose-mirror')) this.render();
     });
+    if (this.isEditable && this.actor.isOwner) await runGuarded(() => syncGearSkills(this.actor));
   }
 
   /**

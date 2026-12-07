@@ -167,6 +167,9 @@ export async function applyRace(actor, race, benefits, resolved, previousEffects
   const previous = { name: actor.system._source[kind], size: actor.system._source.size };
   const previousEffectData = previousEffects.map(effect => effect.toObject());
   const operationId = foundry.utils.randomID();
+  const promotedIds = [...resolved.values()].map(entry => entry.existing)
+    .filter(item => item?.flags?.[SYSTEM_ID]?.temporaryGearSkill === true).map(idOf);
+  let promotionAttempted = false;
 
   try {
     for (const [key, entry] of resolved) {
@@ -215,9 +218,31 @@ export async function applyRace(actor, race, benefits, resolved, previousEffects
     await actor.update({ [`system.${kind}`]: race.name,
       ...(kind === 'race' && race.system.size ? { 'system.size': race.system.size } : {}) });
     if (previousEffects.length) await actor.deleteEmbeddedDocuments('ActiveEffect', previousEffects.map(idOf));
+    if (promotedIds.length) {
+      promotionAttempted = true;
+      const promoted = await actor.updateEmbeddedDocuments('Item', promotedIds.map(id => ({
+        _id: id, [`flags.${SYSTEM_ID}.temporaryGearSkill`]: false,
+      })));
+      if (promoted.length !== promotedIds.length) throw new Error(`Could not preserve ${label}-granted Skills.`);
+    }
     return effect;
   } catch (error) {
     try {
+      if (promotionAttempted) {
+        const restores = promotedIds.flatMap(id => {
+          const item = actor.items.get(id);
+          if (!item) throw new Error(`Skill ${id} disappeared during ${label} rollback.`);
+          if (item.system.rank > 0 || item.flags?.[SYSTEM_ID]?.temporaryGearSkill === true) return [];
+          if (item.flags?.[SYSTEM_ID]?.temporaryGearSkill !== false) {
+            throw new Error(`Skill ${id} changed during ${label} rollback.`);
+          }
+          return [{ _id: id, [`flags.${SYSTEM_ID}.temporaryGearSkill`]: true }];
+        });
+        if (restores.length) {
+          const restored = await actor.updateEmbeddedDocuments('Item', restores);
+          if (restored.length !== restores.length) throw new Error(`Could not restore ${label}-granted Skills.`);
+        }
+      }
       const newEffects = contents(actor.effects)
         .filter(effect => effect.flags?.[SYSTEM_ID]?.[`${kind}Application`] === operationId).map(idOf);
       if (newEffects.length) await actor.deleteEmbeddedDocuments('ActiveEffect', newEffects);

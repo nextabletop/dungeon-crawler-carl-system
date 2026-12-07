@@ -1,6 +1,11 @@
 {{!-- The item's modifiers (transferred ActiveEffects), laid out like the actor's Buffs list.
       The edit controls carry data-view-only so observers can still open an effect's sheet. --}}
 <section class="dcc-item-effects">
+  {{#if showModifierToggle}}
+  <div class="dcc-item-flags">
+    {{formGroup systemFields.enabled value=systemSource.enabled rootId=rootId}}
+  </div>
+  {{/if}}
   <div class="dcc-box dcc-list">
     <div class="dcc-bar dcc-bar--list">
       <span>{{localize "DCC.Effect.Header"}}</span>

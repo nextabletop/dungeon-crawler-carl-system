@@ -71,7 +71,11 @@ function actorWith(...existing) {
         const item = items.get(update._id);
         if (Object.hasOwn(update, 'system.linkedItemIds')) item.system.linkedItemIds = update['system.linkedItemIds'];
         if (Object.hasOwn(update, 'system.isAttack')) item.system.isAttack = update['system.isAttack'];
+        if (Object.hasOwn(update, `flags.${SYSTEM}.temporaryGearSkill`)) {
+          item.flags[SYSTEM].temporaryGearSkill = update[`flags.${SYSTEM}.temporaryGearSkill`];
+        }
       }
+      return updates.map(update => items.get(update._id));
     }),
     deleteEmbeddedDocuments: vi.fn(async (type, ids) => {
       const collection = type === 'Item' ? items : effects;
@@ -125,6 +129,38 @@ describe('Race drops', () => {
     expect(bow.system.rank).toBe(4);
     expect(actor.effects.contents.map(doc => doc.id)).toEqual(['unrelated', effect.id]);
     expect(effect.system.changes).toContainEqual({ key: 'item-id:bow:rank', type: 'dcc', value: '2', phase: 'initial' });
+  });
+
+  it('keeps a temporary Gear Skill independently granted by a Race without changing its base Rank', async () => {
+    const skill = {
+      id: 'endurance', name: 'Endurance', type: 'skill',
+      system: { rank: 0, isAttack: false, linkedItemIds: [] },
+      flags: { [SYSTEM]: { temporaryGearSkill: true } },
+    };
+    const actor = actorWith(skill);
+    await dropRace(actor, race(), options());
+    expect(skill.flags[SYSTEM].temporaryGearSkill).toBe(false);
+    expect(skill.system.rank).toBe(0);
+  });
+
+  it('restores a temporary Gear Skill if the Race grant fails after promotion', async () => {
+    const skill = {
+      id: 'endurance', name: 'Endurance', type: 'skill',
+      system: { rank: 0, isAttack: false, linkedItemIds: [] },
+      flags: { [SYSTEM]: { temporaryGearSkill: true } },
+    };
+    const actor = actorWith(skill);
+    const update = actor.updateEmbeddedDocuments;
+    actor.updateEmbeddedDocuments = vi.fn(async (...args) => {
+      const result = await update(...args);
+      if (args[1].some(entry => entry[`flags.${SYSTEM}.temporaryGearSkill`] === false)) {
+        throw new Error('Promotion failed');
+      }
+      return result;
+    });
+    await expect(dropRace(actor, race(), options())).rejects.toThrow('Promotion failed');
+    expect(skill.flags[SYSTEM].temporaryGearSkill).toBe(true);
+    expect(actor.system.race).toBe('');
   });
 
   it('creates a missing linked Attack for an existing Attack Skill', async () => {
@@ -311,6 +347,18 @@ describe('Class drops', () => {
     ...race({ modifiers: [{ target: 'strength', value: '2' }],
       skillGrants: [{ name: 'Bow', pack: PACK, bonus: 3 }] }),
     name: 'Fighter', uuid: 'Compendium.core.classes.fighter',
+  });
+
+  it('keeps a temporary Gear Skill independently granted by a Class', async () => {
+    const skill = {
+      id: 'bow', name: 'Bow', type: 'skill',
+      system: { rank: 0, isAttack: false, linkedItemIds: [] },
+      flags: { [SYSTEM]: { temporaryGearSkill: true } },
+    };
+    const actor = actorWith(skill);
+    await dropClass(actor, fighter(), options());
+    expect(skill.flags[SYSTEM].temporaryGearSkill).toBe(false);
+    expect(skill.system.rank).toBe(0);
   });
 
   it('stacks with the Race and replaces only the Class Buff', async () => {

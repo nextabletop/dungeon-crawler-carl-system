@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { DCC_CHANGE_TYPE, dccChangeHandler, registerDccChangeType, describeChange } from '../../module/effects/dcc-change.mjs';
+import { DCC_CHANGE_TYPE, SKILL_CHANGE_TYPE, dccChangeHandler, skillChangeHandler, registerDccChangeType, describeChange } from '../../module/effects/dcc-change.mjs';
+import { resolveModifiers } from '../../module/rules/modifiers.mjs';
 import DCCEffectModel from '../../module/data/effect/effect-model.mjs';
 
 const change = (over = {}) => ({ key: 'strength', type: 'dcc', value: '2', phase: 'initial', priority: 20, ...over });
@@ -52,6 +53,18 @@ describe('registerDccChangeType', () => {
     expect(CONFIG.ActiveEffect.changeTypes[DCC_CHANGE_TYPE]).toEqual({
       label: 'DCC.Effect.ChangeType', defaultPriority: 20, handler: dccChangeHandler,
     });
+  });
+
+  it('registers DCC Skill and applies its modifier only to matching Skills', () => {
+    registerDccChangeType();
+    expect(CONFIG.ActiveEffect.changeTypes[SKILL_CHANGE_TYPE].handler).toBe(skillChangeHandler);
+    const actor = { system: { _modifiers: [] } };
+    skillChangeHandler(actor, change({ type: SKILL_CHANGE_TYPE, key: '  Custom: Axe  ', value: '1' }));
+    const items = [{ id: 'skill', type: 'skill', name: 'custom: axe' },
+      { id: 'spell', type: 'spell', name: 'Custom: Axe' }];
+    const result = resolveModifiers(actor.system._modifiers, items);
+    expect(result.itemBonus.skill.rank).toBe(1);
+    expect(result.itemBonus.spell).toBeUndefined();
   });
 });
 

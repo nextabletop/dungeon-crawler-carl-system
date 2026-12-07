@@ -134,6 +134,7 @@ const skillRow = (item, stats) => {
     id: item.id,
     name: item.name,
     img: item.img,
+    temporary: item.type === 'skill' && item.flags?.[SYSTEM_ID]?.temporaryGearSkill === true,
     stat: statAbbr(src.stat),
     spell: item.type === 'spell',
     statModifier: stats[src.stat]?.modifier,

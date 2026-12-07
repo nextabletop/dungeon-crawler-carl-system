@@ -4,6 +4,7 @@ import { int, str, bool, html } from '../_fields.mjs';
 
 export default class SkillModel extends BaseItemModel {
   static defineSchema() {
+    const { ArrayField, SchemaField } = foundry.data.fields;
     return {
       ...super.defineSchema(),
       stat: str('dexterity', { choices: STATS }),
@@ -24,6 +25,13 @@ export default class SkillModel extends BaseItemModel {
       cooldown: str(),
       limitations: str(),
       upgrades: html(),
+      upgradeTiers: new ArrayField(new SchemaField({
+        rank: int(5, { min: 1 }),
+        damageDie: str(),
+        description: str(),
+      }), { required: true, nullable: false, initial: () => [] }),
+      upgradeNotes: str(),
+      upgradesConverted: bool(false),
     };
   }
 }

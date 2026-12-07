@@ -4,6 +4,7 @@ import { inventoryView, hotlistCells, advancementView, singleFlight } from './sh
 import { ITEM_SLOTS, HOTLIST_CAP, ACCESSORY_CAP, APP_CLASSES } from '../config.mjs';
 import { dropRace, dropClass } from '../rules/race.mjs';
 import { skillPotionBonus } from '../rules/skill-potion.mjs';
+import { chooseUntrainedSkill } from './skill-choices.mjs';
 
 /** Inventory slot <select> choices: value -> label key. */
 const SLOT_OPTIONS = Object.freeze(Object.fromEntries(ITEM_SLOTS.map(s => [s, `DCC.Slot.${s}`])));
@@ -48,6 +49,7 @@ export default class PcSheet extends DCCCreatureSheet {
     position: { width: 720, height: 900 },
     actions: {
       createInventoryItem: PcSheet.#onCreateInventoryItem,
+      rollUntrainedSkill: PcSheet.#onRollUntrainedSkill,
       useHotlist: PcSheet.#onUseHotlist,
       advancementEndSession: PcSheet.#onAdvancementEndSession,
       advancementEndFloor: PcSheet.#onAdvancementEndFloor,
@@ -205,6 +207,17 @@ export default class PcSheet extends DCCCreatureSheet {
     if (type !== 'gear' && type !== 'weapon') throw new Error(`Unexpected inventory item type: ${type}`);
     await this._createOwnedItem(type);
   }));
+
+  #untrainedSkill = singleFlight(() => runGuarded(async () => {
+    if (!this.isEditable || !this.actor.isOwner || !(await this._flushForm())) return;
+    const skill = await chooseUntrainedSkill(this.actor, game.packs, game.items);
+    if (!skill || !this.isEditable || !this.actor.isOwner || !(await this._flushForm())) return;
+    await this.actor.rollUntrainedSkill(skill);
+  }));
+
+  static async #onRollUntrainedSkill() {
+    await this.#untrainedSkill();
+  }
 
   /** @this {PcSheet} */
   static async #onCreateInventoryItem() {

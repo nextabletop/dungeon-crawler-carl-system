@@ -339,6 +339,7 @@ body.theme-dark .dcc:is(.sheet, .dcc-app):not(.theme-light),
 /* system.css loads in the "system" cascade layer, which outranks core's layer, so
    our .dcc-tab display would beat core's tab hiding; state the rule explicitly. */
 .dcc:is(.sheet.actor, .sheet.item, .sheet.effect, .dcc-app) .tab[data-tab]:not(.active) { display: none; }
+.dcc.sheet.effect .dcc-modifier-hidden[hidden] { display: none; }
 
 /* Section bar + box */
 .dcc:is(.sheet.actor, .sheet.item, .sheet.effect, .dcc-app) .dcc-bar {
@@ -923,6 +924,10 @@ body.theme-dark .dcc:is(.sheet, .dcc-app):not(.theme-light),
   justify-self: end;
   min-width: 0;
   max-width: 100%;
+}
+.dcc.sheet.actor.pc .dcc-bar--list > .dcc-untrained-skill {
+  grid-column: 1;
+  justify-self: start;
 }
 .dcc.sheet.actor:is(.pc, .mob, .vehicle) .dcc-bar--list .dcc-addbtn {
   max-width: 100%;
@@ -2062,8 +2067,9 @@ body.theme-dark .dcc:is(.sheet, .dcc-app):not(.theme-light),
 .dcc.sheet.item .dcc-item-damage-grid > .dcc-item-damage-type { grid-column: 1 / -1; }
 .dcc.sheet.item .dcc-item-grid > .dcc-item-damage-grid { grid-column: 1 / -1; }
 /* Label above its input (the R20 field look), hint under both. */
-.dcc.sheet.item .dcc-item-grid .form-group { flex-direction: column; align-items: stretch; gap: 3px; }
-.dcc.sheet.item .dcc-item-grid .form-group > label { flex: none; line-height: 1.2; }
+.dcc.sheet.item :is(.dcc-item-grid, .dcc-item-upgrade-tiers) .form-group { flex-direction: column; align-items: stretch; gap: 3px; }
+.dcc.sheet.item :is(.dcc-item-grid, .dcc-item-upgrade-tiers) .form-group > label { flex: none; line-height: 1.2; }
+.dcc.sheet.item .dcc-item-upgrade-tiers .form-group { display: flex; }
 .dcc.sheet.item .dcc-item-grid .form-fields { width: 100%; }
 .dcc.sheet.item .dcc-item-grid .dcc-mob-tohit-label { display: flex; flex-direction: column; gap: 3px; }
 .dcc.sheet.item .dcc-mob-tohit-label .form-fields { display: flex; align-items: center; flex-wrap: nowrap; gap: 6px; }
@@ -2076,6 +2082,7 @@ body.theme-dark .dcc:is(.sheet, .dcc-app):not(.theme-light),
   grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
   gap: 6px 12px;
 }
+.dcc.sheet.item .dcc-item-flags--skill { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .dcc.sheet.item .dcc-item-grid + .dcc-item-flags,
 .dcc.sheet.item .dcc-item-flags + .dcc-item-grid {
   margin-top: 8px;
@@ -2111,8 +2118,17 @@ body.theme-dark .dcc:is(.sheet, .dcc-app):not(.theme-light),
 .dcc.sheet.item .dcc-item-view > :last-child { margin-bottom: 0; }
 .dcc.sheet.item .dcc-item-empty { color: var(--d-ink-faint); }
 /* Modifiers list (the actor Buffs list layout): name, changes, inactive badge, controls. */
-.dcc.sheet.item .dcc-item-effects { flex: none; }
-.dcc.sheet.item .dcc-item-upgrades { flex: none; }
+.dcc.sheet.item .dcc-item-effects { flex: none; display: flex; flex-direction: column; gap: 6px; }
+.dcc.sheet.item .dcc-item-upgrade-tiers { flex: none; display: flex; flex-direction: column; gap: 6px; }
+.dcc.sheet.item .dcc-upgrade-tier-list { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.dcc.sheet.item .dcc-upgrade-tier { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end; gap: 8px 10px; }
+.dcc.sheet.item .dcc-upgrade-rank { grid-column: 1; grid-row: 1; }
+.dcc.sheet.item .dcc-upgrade-die { grid-column: 2; grid-row: 1; }
+.dcc.sheet.item .dcc-upgrade-description { grid-column: 1 / -1; white-space: pre-wrap; }
+.dcc.sheet.item .dcc-upgrade-tier textarea { min-height: 48px; }
+.dcc.sheet.item .dcc-upgrade-status { color: var(--d-ink-dim); font-size: 11px; font-weight: normal; letter-spacing: normal; text-transform: none; }
+.dcc.sheet.item .dcc-upgrade-delete { grid-column: 3; grid-row: 1; justify-self: end; }
+.dcc.sheet.item .dcc-item-upgrade-tiers > button { align-self: flex-end; }
 .dcc.sheet.item .dcc-item-effects .dcc-list { margin-top: 0; }
 .dcc.sheet.item .dcc-ilist--effects > li { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto 44px; }
 .dcc.sheet.item .dcc-irow--off { opacity: 0.55; }
@@ -2174,8 +2190,17 @@ body.theme-dark .dcc:is(.sheet, .dcc-app):not(.theme-light),
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--d-ink-dim);
+  overflow-y: auto;
+  scrollbar-gutter: stable;
 }
 .dcc.sheet.effect .tab.changes ol[data-changes] > li { padding: 4px 2px; border-bottom: 1px solid var(--d-line-soft); }
 .dcc.sheet.effect .tab.changes ol[data-changes] > li:last-child { border-bottom: none; }
-.dcc.sheet.effect .dcc-item-target { margin-top: 3px; font-size: 11px; }
+.dcc.sheet.effect .tab.changes > header,
+.dcc.sheet.effect .tab.changes ol[data-changes] {
+  grid-template-columns: minmax(0, 1fr) 110px 40px 50px 16px;
+}
+.dcc.sheet.effect .tab.changes .key { display: grid; grid-template-columns: minmax(0, 1fr) 110px; gap: 4px; min-width: 0; }
+.dcc.sheet.effect .tab.changes .key:has(.dcc-item-target[hidden]) { grid-template-columns: minmax(0, 1fr); }
+.dcc.sheet.effect .dcc-item-target { min-width: 0; margin: 0; font-size: 11px; }
 .dcc.sheet.effect .dcc-item-target select { width: 100%; }
+.dcc.sheet.effect .dcc-effect-key { width: 100%; min-width: 0; }

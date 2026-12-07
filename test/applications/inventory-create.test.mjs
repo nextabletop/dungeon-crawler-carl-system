@@ -19,6 +19,7 @@ const { dropRace, dropClass } = await import('../../module/rules/race.mjs');
 const chooseItem = PcSheet.DEFAULT_OPTIONS.actions.createInventoryItem;
 const createItem = ActorSheetBase.DEFAULT_OPTIONS.actions.createItem;
 const chooseSkillOrSpell = CreatureSheet.DEFAULT_OPTIONS.actions.createSkillOrSpell;
+const rollUntrainedSkill = PcSheet.DEFAULT_OPTIONS.actions.rollUntrainedSkill;
 
 const makeSheet = () => {
   const sheet = new PcSheet();
@@ -371,6 +372,45 @@ describe('Crawler Class drop', () => {
     expect(dropClass).toHaveBeenCalledWith(sheet.actor, item, expect.any(Object));
     expect(dropRace).not.toHaveBeenCalled();
     expect(ui.notifications.error).not.toHaveBeenCalled();
+  });
+});
+
+describe('Crawler untrained Skill action', () => {
+  const originalItems = game.items;
+  const originalPacks = game.packs;
+  beforeEach(() => {
+    vi.clearAllMocks();
+    game.items = new Map([['skill', { id: 'skill', name: 'Climbing', type: 'skill', system: { stat: 'dexterity' } }]]);
+    game.packs = new Map();
+  });
+  afterEach(() => {
+    game.items = originalItems;
+    game.packs = originalPacks;
+  });
+
+  it('flushes edits and rolls the selected Skill without creating an Item', async () => {
+    const sheet = makeSheet();
+    sheet.actor = { isOwner: true, items: new Map(), rollUntrainedSkill: vi.fn() };
+    sheet._flushForm = vi.fn(async () => true);
+    foundry.applications.api.DialogV2.wait.mockImplementation(async dialog =>
+      dialog.buttons[0].callback(null, { form: { elements: { namedItem: () => ({ value: '0' }) } } }));
+    await rollUntrainedSkill.call(sheet);
+    expect(sheet._flushForm).toHaveBeenCalledTimes(2);
+    expect(sheet.actor.rollUntrainedSkill).toHaveBeenCalledWith(game.items.get('skill'));
+    expect(sheet.document.createEmbeddedDocuments).not.toHaveBeenCalled();
+  });
+
+  it('does not roll after cancellation or loss of ownership', async () => {
+    const sheet = makeSheet();
+    sheet.actor = { isOwner: true, items: new Map(), rollUntrainedSkill: vi.fn() };
+    sheet._flushForm = vi.fn(async () => true);
+    foundry.applications.api.DialogV2.wait.mockResolvedValueOnce('cancel').mockImplementationOnce(async () => {
+      sheet.actor.isOwner = false;
+      return '0';
+    });
+    await rollUntrainedSkill.call(sheet);
+    await rollUntrainedSkill.call(sheet);
+    expect(sheet.actor.rollUntrainedSkill).not.toHaveBeenCalled();
   });
 });
 

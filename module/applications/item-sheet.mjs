@@ -3,6 +3,8 @@ import { itemModels } from '../data/item/_module.mjs';
 import { DCC_CHANGE_TYPE, describeChange } from '../effects/dcc-change.mjs';
 import { enableViewOnlyControls, isBlankHTML } from './sheet-rows.mjs';
 import { attackSource, effectiveAttackRank, itemLinkState } from '../rules/item-links.mjs';
+import { legacyUpgradeConversion, needsOriginalUpgradeText } from '../rules/upgrade-tiers.mjs';
+import { HTML_TEXT_MAX } from '../rules/card.mjs';
 
 const { HandlebarsApplicationMixin } = foundry.applications.api;
 
@@ -23,10 +25,51 @@ const OPTION_KEYS = Object.freeze({
   gunnerSlot: ['', ...GUNNER_SLOTS].map(v => ({ value: v, label: `DCC.Vehicle.GunnerSlot.${v || 'none'}` })),
 });
 
+export const upgradeTierRows = system => {
+  const source = system._source ?? system;
+  const rank = Number.isFinite(system.derived?.rankEffective) ? system.derived.rankEffective : source.rank;
+  const tiers = legacyUpgradeConversion(system)?.tiers ?? source.upgradeTiers ?? [];
+  return tiers.map((tier, index) => ({
+    ...tier, index, unlocked: rank >= tier.rank,
+  }));
+};
+
+export function refreshUpgradeTierStatuses(actor) {
+  for (const app of foundry.applications.instances.values()) {
+    if (!(app instanceof DCCItemSheet) || !app.rendered || app.document.parent !== actor
+      || !['skill', 'spell'].includes(app.document.type)) continue;
+    const tiers = upgradeTierRows(app.document.system);
+    for (const status of app.element.querySelectorAll('[data-upgrade-tier-status]')) {
+      const tier = tiers[Number(status.dataset.upgradeTierStatus)];
+      if (tier) status.textContent = game.i18n.localize(
+        tier.unlocked ? 'DCC.ItemSheet.UpgradeUnlocked' : 'DCC.ItemSheet.UpgradeLocked',
+      );
+    }
+  }
+}
+
+export function registerUpgradeTierHooks() {
+  const pending = new Set();
+  const schedule = document => {
+    let actor = document;
+    while (actor && actor.documentName !== 'Actor') actor = actor.parent;
+    if (!actor || pending.has(actor)) return;
+    pending.add(actor);
+    setTimeout(() => {
+      pending.delete(actor);
+      refreshUpgradeTierStatuses(actor);
+    }, 0);
+  };
+  Hooks.on('updateActor', schedule);
+  for (const type of ['Item', 'ActiveEffect']) {
+    for (const action of ['create', 'update', 'delete']) Hooks.on(`${action}${type}`, schedule);
+  }
+}
+
 /**
  * Item sheet: one part per item type (its fields in DCC boxes; labels, hints and placeholders
  * come from DCC.Item.FIELDS via BaseItemModel.LOCALIZATION_PREFIXES), a shared modifiers list,
- * and a Skill/Spell-only Upgrades editor.
+ * and Skill/Spell rank upgrades.
  */
 export default class DCCItemSheet extends HandlebarsApplicationMixin(foundry.applications.sheets.ItemSheet) {
   static DEFAULT_OPTIONS = {
@@ -41,6 +84,8 @@ export default class DCCItemSheet extends HandlebarsApplicationMixin(foundry.app
       linkAttack: DCCItemSheet.#onLinkAttack,
       addSkillUse: DCCItemSheet.#onAddSkillUse,
       deleteSkillUse: DCCItemSheet.#onDeleteSkillUse,
+      addUpgradeTier: DCCItemSheet.#onAddUpgradeTier,
+      deleteUpgradeTier: DCCItemSheet.#onDeleteUpgradeTier,
     },
   };
 
@@ -48,22 +93,38 @@ export default class DCCItemSheet extends HandlebarsApplicationMixin(foundry.app
     ...Object.fromEntries(Object.keys(itemModels).map(type => [type, {
       template: `systems/${SYSTEM_ID}/templates/item/${type}.hbs`, templates: ITEM_PARTIALS, scrollable: [''],
     }])),
+    upgradeTiers: { template: `systems/${SYSTEM_ID}/templates/item/upgrade-tiers.hbs` },
     effects: { template: `systems/${SYSTEM_ID}/templates/item/effects.hbs` },
-    upgrades: { template: `systems/${SYSTEM_ID}/templates/item/upgrades.hbs` },
   };
 
   /** Render the current item type, shared effects, and Skill/Spell-only Upgrades parts. */
   _configureRenderParts(options) {
     const parts = super._configureRenderParts(options);
     for (const id of Object.keys(parts)) {
-      if ((id !== this.document.type) && (id !== 'effects') && (id !== 'upgrades')) delete parts[id];
+      if ((id !== this.document.type) && (id !== 'effects') && (id !== 'upgradeTiers')) delete parts[id];
     }
-    if (!['skill', 'spell'].includes(this.document.type)) delete parts.upgrades;
+    if (!['skill', 'spell'].includes(this.document.type)) {
+      delete parts.upgradeTiers;
+    }
     return parts;
   }
 
   /** @inheritDoc */
   async _prepareContext(options) {
+    if (options.isFirstRender && this.isEditable && ['skill', 'spell'].includes(this.document.type)) {
+      const conversion = legacyUpgradeConversion(this.document.system);
+      if (conversion) {
+        try {
+          await this.document.update({
+            'system.upgradeTiers': conversion.tiers,
+            'system.upgradeNotes': conversion.notes,
+            'system.upgradesConverted': true,
+          });
+        } catch (error) {
+          ui.notifications.error(error, { console: true });
+        }
+      }
+    }
     const context = await super._prepareContext(options);
     const system = this.document.system;
     const systemSource = system._source;
@@ -75,10 +136,11 @@ export default class DCCItemSheet extends HandlebarsApplicationMixin(foundry.app
     const descriptionHTML = await foundry.applications.ux.TextEditor.implementation.enrichHTML(description, {
       relativeTo: this.document, secrets: this.document.isOwner, rollData: this.document.getRollData(),
     });
-    const upgrades = systemSource.upgrades ?? '';
-    const upgradesHTML = await foundry.applications.ux.TextEditor.implementation.enrichHTML(upgrades, {
-      relativeTo: this.document, secrets: this.document.isOwner, rollData: this.document.getRollData(),
-    });
+    const conversion = ['skill', 'spell'].includes(this.document.type) ? legacyUpgradeConversion(system) : null;
+    const originalUpgrades = needsOriginalUpgradeText(systemSource.upgrades)
+      ? await foundry.applications.ux.TextEditor.implementation.enrichHTML(systemSource.upgrades, {
+        relativeTo: this.document, secrets: this.document.isOwner, rollData: this.document.getRollData(),
+      }) : '';
     const ownedItems = this.document.parent?.items?.contents ?? [];
     const effects = this.document.effects.contents.map(effect => ({
       id: effect.id,
@@ -137,6 +199,7 @@ export default class DCCItemSheet extends HandlebarsApplicationMixin(foundry.app
       systemSource,
       systemFields,
       selectOptions,
+      showModifierToggle: ['skill', 'spell'].includes(this.document.type),
       showHotlist: this.document.parent?.type !== 'mob',
       showMobToHit: this.document.type === 'attack' && (!this.document.parent || this.document.parent.type === 'mob'),
       showMobToHitBase: !this.document.parent?.system?.mobCrawlerAttacks,
@@ -149,8 +212,10 @@ export default class DCCItemSheet extends HandlebarsApplicationMixin(foundry.app
       ),
       descriptionHTML,
       descriptionEmpty: isBlankHTML(description),
-      upgradesHTML,
-      upgradesEmpty: isBlankHTML(upgrades),
+      upgradeTiers: ['skill', 'spell'].includes(this.document.type) ? upgradeTierRows(system) : [],
+      upgradeNotes: conversion?.notes ?? systemSource.upgradeNotes ?? '',
+      originalUpgrades,
+      originalUpgradesTooLong: (systemSource.upgrades?.length ?? 0) > HTML_TEXT_MAX,
       effects,
       attackLink,
       config: CONFIG.DCC,
@@ -166,11 +231,9 @@ export default class DCCItemSheet extends HandlebarsApplicationMixin(foundry.app
   async _onRender(context, options) {
     await super._onRender(context, options);
     if (!this.isEditable) enableViewOnlyControls(this.element);
-    for (const field of ['description', 'upgrades']) {
-      const section = this.element.querySelector(`.dcc-item-${field}`);
-      const label = section?.querySelector('.dcc-bar');
-      section?.querySelector('prose-mirror')?.setAttribute('aria-labelledby', label?.id ?? '');
-    }
+    const section = this.element.querySelector('.dcc-item-description');
+    const label = section?.querySelector('.dcc-bar');
+    section?.querySelector('prose-mirror')?.setAttribute('aria-labelledby', label?.id ?? '');
   }
 
   /**
@@ -183,7 +246,7 @@ export default class DCCItemSheet extends HandlebarsApplicationMixin(foundry.app
   async _onFirstRender(context, options) {
     await super._onFirstRender(context, options);
     this.element.addEventListener('close', event => {
-      if (event.target.matches?.('.dcc-item-description prose-mirror, .dcc-item-upgrades prose-mirror')) this.render();
+      if (event.target.matches?.('.dcc-item-description prose-mirror')) this.render();
     });
   }
 
@@ -211,7 +274,6 @@ export default class DCCItemSheet extends HandlebarsApplicationMixin(foundry.app
     try {
       const formData = new foundry.applications.ux.FormDataExtended(this.form);
       delete formData.object['system.description'];
-      delete formData.object['system.upgrades'];
       const submitData = this._prepareSubmitData(null, this.form, formData);
       await this._processSubmitData(null, this.form, submitData);
       return true;
@@ -273,5 +335,21 @@ export default class DCCItemSheet extends HandlebarsApplicationMixin(foundry.app
     const uses = Array.from(this.document.system?._source?.skillUses ?? this.document.system?.skillUses ?? []);
     if (!Number.isInteger(index) || index < 0 || index >= uses.length) return;
     await this.document.update({ 'system.skillUses': uses.filter((_use, useIndex) => useIndex !== index) });
+  }
+
+  static async #onAddUpgradeTier() {
+    if (!['skill', 'spell'].includes(this.document.type) || !(await this._flushItemForm())) return;
+    const tiers = Array.from(this.document.system._source.upgradeTiers ?? []);
+    const rank = [5, 10, 15].find(value => !tiers.some(tier => tier.rank === value))
+      ?? Math.max(...tiers.map(tier => tier.rank), 0) + 5;
+    await this.document.update({ 'system.upgradeTiers': [...tiers, { rank, description: '' }] });
+  }
+
+  static async #onDeleteUpgradeTier(_event, target) {
+    if (!['skill', 'spell'].includes(this.document.type) || !(await this._flushItemForm())) return;
+    const index = Number(target.dataset.upgradeTierIndex);
+    const tiers = Array.from(this.document.system._source.upgradeTiers ?? []);
+    if (!Number.isInteger(index) || index < 0 || index >= tiers.length) return;
+    await this.document.update({ 'system.upgradeTiers': tiers.filter((_tier, tierIndex) => tierIndex !== index) });
   }
 }

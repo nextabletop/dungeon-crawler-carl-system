@@ -16,6 +16,8 @@
 //   'strength'                         -> field target (must be in FIELD_TARGETS)
 //   'item-id:<ID>:<aspect>'            -> one owned item, matched by stable ID
 //   'item:<Name>:<aspect>'             -> legacy name target, matches every item with that name
+//   'skill:<Name>:rank'                -> Skill Rank by name, excluding Spells
+//   'gear-skill:<name>:<pack>:<source id>:<owned id>' -> explicitly grant a Skill and modify its Rank
 //   'group:<attacks|skills>[:<attribute>(=|!=)<value>]:<aspect>' -> a filtered set of items
 // e.g. 'damage_resistance', 'item:Longsword:to_hit',
 //      'group:attacks:damage_type=slashing:to_hit', 'group:skills:class!=bard:mana_cost'.
@@ -96,6 +98,28 @@ export const parseTarget = (target) => {
   if (field) return { kind: 'field', field };
 
   const prefix = trimmed.slice(0, trimmed.indexOf(':') + 1).toLowerCase();
+
+  if (prefix === 'skill:') {
+    const rest = trimmed.slice(prefix.length);
+    const index = rest.lastIndexOf(':');
+    const name = rest.slice(0, index).trim();
+    if (index < 0 || !name || rest.slice(index + 1).trim().toLowerCase() !== 'rank') return null;
+    return { kind: 'skill', name, aspect: 'rank' };
+  }
+
+  if (prefix === 'gear-skill:') {
+    const parts = trimmed.slice(prefix.length).split(':');
+    if (parts.length !== 4 || parts.some(part => !part)) return null;
+    try {
+      const [name, pack, sourceId, skillId] = parts.map(decodeURIComponent);
+      if (!name.trim() || !pack.trim() || !/^[a-z0-9_-]+$/i.test(sourceId)
+        || !/^[a-z0-9_-]+$/i.test(skillId)) return null;
+      return { kind: 'gearSkill', name, pack, sourceId, skillId, aspect: 'rank' };
+    } catch (error) {
+      if (error instanceof URIError) return null;
+      throw error;
+    }
+  }
 
   if (prefix === 'item:' || prefix === 'item-id:') {
     const rest = trimmed.slice(prefix.length);
@@ -221,10 +245,11 @@ export const resolveModifiers = (modifiers, items) => {
       continue;
     }
 
-    if (parsed.kind === 'item' || parsed.kind === 'itemId') {
+    if (parsed.kind === 'item' || parsed.kind === 'itemId' || parsed.kind === 'gearSkill' || parsed.kind === 'skill') {
       const matches = parsed.kind === 'itemId'
         ? (items || []).filter(i => idOf(i) === parsed.id)
-        : (items || []).filter(i => normName(i.name) === normName(parsed.name));
+        : (items || []).filter(i => normName(i.name) === normName(parsed.name)
+          && (!['gearSkill', 'skill'].includes(parsed.kind) || i.type === 'skill'));
       if (matches.length === 0) {
         pushUnresolved(unresolved, modifier, 'noItem');
         continue;

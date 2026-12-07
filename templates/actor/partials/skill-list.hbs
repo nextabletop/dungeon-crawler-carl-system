@@ -47,6 +47,11 @@
   <div class="dcc-bar dcc-bar--list">
     <span>{{#if combined}}{{localize "DCC.Items.SkillsAndSpells"}}{{else if spell}}{{localize "DCC.Items.Spells"}}{{else}}{{localize "DCC.Items.Skills"}}{{/if}}</span>
     {{#if @root.editable}}
+    {{#if untrained}}
+    <button type="button" class="dcc-addbtn dcc-untrained-skill" id="{{@root.rootId}}-untrained-skill" data-action="rollUntrainedSkill">
+      <i class="fa-solid fa-dice-d20" inert></i> {{localize "DCC.Untrained.Title"}}
+    </button>
+    {{/if}}
     {{#if combined}}
     <button type="button" class="dcc-addbtn" id="{{@root.rootId}}-add-skill-or-spell" data-action="createSkillOrSpell">
       <i class="fa-solid fa-plus" inert></i> {{localize "DCC.Items.AddSkillOrSpell"}}

@@ -1,6 +1,7 @@
 import { GEAR_SLOTS, SYSTEM_ID } from '../config.mjs';
 import { resolveRaceSkills } from './race.mjs';
 import { normName } from './items.mjs';
+import { GEAR_SKILL_PACK, syncGearSkills } from './gear-skills.mjs';
 
 export const ACCESSORY_CHOICES = Object.freeze([
   { stat: 'strength', skill: 'Climbing' },
@@ -13,7 +14,6 @@ export const ARMOR_QUALITIES = Object.freeze(['silver', 'gold', 'platinum']);
 export const ARMOR_RESISTANCES = Object.freeze(['Acid', 'Electric', 'Force', 'Holy', 'Ice', 'Necrotic', 'Psychic', 'Sonic']);
 export const ARMOR_SKILLS = Object.freeze(['Catcher', 'Taunt']);
 
-const SKILL_PACK = 'dungeon-crawler-carl-core-rulebook.skills';
 const contents = collection => Array.from(collection?.contents ?? collection?.values() ?? []);
 const pending = new WeakSet();
 
@@ -39,7 +39,7 @@ export async function dropConfigurableGear(actor, item, { choose, packs, canEdit
     const pair = kind === 'accessory' ? ACCESSORY_CHOICES[selection.choice] : null;
     const skillName = pair?.skill ?? (selection.quality === 'platinum' && kind === 'qualityArmor' ? selection.skill : null);
     const resolved = skillName && await resolveRaceSkills(actor, [{
-      name: skillName, pack: SKILL_PACK, bonus: 3,
+      name: skillName, pack: GEAR_SKILL_PACK, bonus: 3,
     }], packs);
     const skillEntry = resolved && [...resolved.values()][0];
     if (!actor.isOwner || !canEdit()) throw new Error('The Actor is no longer editable.');
@@ -49,6 +49,7 @@ export async function dropConfigurableGear(actor, item, { choose, packs, canEdit
       .filter(existing => existing.system?.slot === selection.slot)
       .map(existing => ({ id: existing.id, slot: existing.system.slot, active: existing.system.active }));
     let slotUpdateAttempted = false;
+    let gear;
     try {
       let skill = skillEntry?.existing;
       if (skillEntry?.source) {
@@ -61,7 +62,8 @@ export async function dropConfigurableGear(actor, item, { choose, packs, canEdit
         data.flags ??= {};
         data.flags[SYSTEM_ID] ??= {};
         data.flags[SYSTEM_ID].configurableGearApplication = operationId;
-        [skill] = await actor.createEmbeddedDocuments('Item', [data], { dccSkipGrantedAttack: true });
+        data.flags[SYSTEM_ID].temporaryGearSkill = true;
+        [skill] = await actor.createEmbeddedDocuments('Item', [data], { dccSkipGrantedAttack: true, dccSkipGearSkillSync: true });
         if (!skill?.id) throw new Error(`Failed to create Skill: ${skillName}`);
       }
       if (skillName && actor.items.get(skill?.id) !== skill) throw new Error(`The ${skillName} Skill is no longer available.`);
@@ -76,6 +78,8 @@ export async function dropConfigurableGear(actor, item, { choose, packs, canEdit
       data.flags ??= {};
       data.flags[SYSTEM_ID] ??= {};
       data.flags[SYSTEM_ID].configurableGearApplication = operationId;
+      if (skillName) data.flags[SYSTEM_ID].gearSkillGrant = { name: skillName, pack: GEAR_SKILL_PACK, skillId: skill.id };
+      else delete data.flags[SYSTEM_ID].gearSkillGrant;
       if (pair) {
         const effects = (data.effects ?? []).filter(effect => effect.flags?.[SYSTEM_ID]?.configurableGearBonus);
         if (effects.length !== 1 || !skill?.id) throw new Error('The Shiny Accessory bonus is invalid.');
@@ -115,7 +119,7 @@ export async function dropConfigurableGear(actor, item, { choose, packs, canEdit
           quality: game.i18n.localize(`DCC.QualityArmor.${selection.quality}`),
         });
       }
-      const [gear] = await actor.createEmbeddedDocuments('Item', [data]);
+      [gear] = await actor.createEmbeddedDocuments('Item', [data], { dccSkipGearSkillSync: true });
       if (!gear?.id) throw new Error('Failed to create configurable Gear.');
       if (!actor.isOwner || !canEdit()) throw new Error('The Actor is no longer editable.');
       if (skillName && actor.items.get(skill.id) !== skill) throw new Error(`The ${skillName} Skill is no longer available.`);
@@ -130,9 +134,8 @@ export async function dropConfigurableGear(actor, item, { choose, packs, canEdit
         { _id: gear.id, 'system.slot': selection.slot },
       ];
       slotUpdateAttempted = true;
-      const updated = await actor.updateEmbeddedDocuments('Item', updates);
+      const updated = await actor.updateEmbeddedDocuments('Item', updates, { dccSkipGearSkillSync: true });
       if (updated.length !== updates.length) throw new Error('The Gear slot update was incomplete.');
-      return gear;
     } catch (error) {
       try {
         const restores = [];
@@ -146,14 +149,14 @@ export async function dropConfigurableGear(actor, item, { choose, packs, canEdit
           }
         }
         if (restores.length) {
-          const restored = await actor.updateEmbeddedDocuments('Item', restores);
+          const restored = await actor.updateEmbeddedDocuments('Item', restores, { dccSkipGearSkillSync: true });
           if (restored.length !== restores.length) throw new Error('Gear slot rollback was incomplete.');
         }
         const createdIds = contents(actor.items)
           .filter(created => created.flags?.[SYSTEM_ID]?.configurableGearApplication === operationId)
           .map(created => created.id);
         if (createdIds.length) {
-          const deleted = await actor.deleteEmbeddedDocuments('Item', createdIds, { dccLinkedCascade: true });
+          const deleted = await actor.deleteEmbeddedDocuments('Item', createdIds, { dccLinkedCascade: true, dccSkipGearSkillSync: true });
           if (deleted.length !== createdIds.length) throw new Error('New Gear or Skill rollback was incomplete.');
         }
       } catch (rollbackError) {
@@ -161,6 +164,12 @@ export async function dropConfigurableGear(actor, item, { choose, packs, canEdit
       }
       throw error;
     }
+    try {
+      await syncGearSkills(actor, packs);
+    } catch (error) {
+      throw new Error(`Gear was equipped, but its Skill grants could not be synchronized: ${error.message}`, { cause: error });
+    }
+    return gear;
   } finally {
     pending.delete(actor);
   }

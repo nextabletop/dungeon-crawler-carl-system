@@ -20,8 +20,7 @@
     <div class="dcc-item-grid">
       {{formGroup systemFields.limitations value=systemSource.limitations rootId=rootId classes="dcc-item-wide"}}
     </div>
-    <div class="dcc-item-flags">
-      {{formGroup systemFields.enabled value=systemSource.enabled rootId=rootId}}
+    <div class="dcc-item-flags dcc-item-flags--skill">
       {{formGroup systemFields.isAttack value=systemSource.isAttack rootId=rootId}}
       {{#unless (eq systemSource.checkType "passive")}}
       {{formGroup systemFields.mark value=systemSource.mark rootId=rootId}}

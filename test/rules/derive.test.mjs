@@ -254,6 +254,42 @@ describe('deriveCreature — Attacks', () => {
     });
   });
 
+  it('adds cumulative tier dice at effective Rank alongside Attack modifiers', () => {
+    const items = [
+      attack('a', 'Punch', { primarySkillId: 's', die: '1d2', damageBonus: 3 }),
+      skill('s', 'Pugilism', { rank: 9, upgradeTiers: [
+        { rank: 5, damageDie: '+2d2' }, { rank: 10, damageDie: '1d2' },
+        { rank: 15, damageDie: '+1d2' },
+      ] }),
+    ];
+    const result = modifiers => deriveCreature(pc({ items, modifiers })).items.a;
+    expect(result([]).damageDice).toBe('1d2+2d2');
+    expect(result([{ target: 'item:Pugilism:rank', value: '-5' }]).damageDice).toBe('1d2');
+    expect(result([
+      { target: 'item:Pugilism:rank', value: '1' },
+      { target: 'group:attacks:damage', value: '+1d4' },
+    ])).toMatchObject({ damageDice: '1d2+1d4+2d2+1d2', damageBase: 3 });
+  });
+
+  it('uses the linked Spell or alternate Skill tier dice independently and respects Mob No Damage', () => {
+    const items = [
+      attack('a', 'Magic', { die: 'none', linkedItemIds: ['s'], skillUses: [
+        { skillId: 'other' }, { skillId: 'missing' },
+      ] }),
+      spell('s', 'Magic', { rank: 5, linkedItemIds: ['a'], upgradeTiers: [{ rank: 5, damageDie: '1d6' }] }),
+      skill('other', 'Other', { rank: 5, upgradeTiers: [{ rank: 5, damageDie: '+1d4' }] }),
+    ];
+    const d = deriveCreature(pc({ items })).items.a;
+    expect(d).toMatchObject({ damageDice: '+1d6', noDamage: false });
+    expect(d.skillUses[0]).toMatchObject({ damageDice: '+1d4', noDamage: false });
+    expect(d.skillUses[1]).toMatchObject({ damageDice: '', noDamage: true, missing: true });
+    const mob = deriveCreature(pc({ type: 'mob', items: [
+      { ...items[0], system: { ...items[0].system, mobNoDamage: true } }, ...items.slice(1),
+    ] })).items.a;
+    expect(mob.noDamage).toBe(true);
+    expect(mob.skillUses[0].noDamage).toBe(true);
+  });
+
   it.each(['', ' ', 'none', ' NONE ', 'No Damage', '-', '—'])(
     'derives a Mob with die %j and no modifiers as No Damage', die => {
       const d = deriveCreature(pc({ type: 'mob', items: [attack('a', 'Aura', {

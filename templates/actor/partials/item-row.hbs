@@ -12,6 +12,7 @@
   <button type="button" class="dcc-iname" id="{{@root.rootId}}-{{id}}{{#if isSpell}}-attack{{/if}}{{idSuffix}}-name" data-action="editItem" data-view-only data-tooltip="{{localize 'DCC.Items.Edit'}}">
     <img src="{{img}}" alt="" width="20" height="20">
     <span>{{name}}</span>
+    {{#if temporary}}<i class="fa-solid fa-link" data-tooltip="{{localize 'DCC.Items.TemporaryGearSkill'}}" aria-label="{{localize 'DCC.Items.TemporaryGearSkill'}}"></i>{{/if}}
   </button>
   {{> @partial-block}}
   <span class="dcc-icontrols">

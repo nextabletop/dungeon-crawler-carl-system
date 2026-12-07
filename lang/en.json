@@ -108,11 +108,15 @@
     },
     "Effect": {
       "ChangeType": "DCC Modifier",
+      "SkillChangeType": "DCC Skill",
+      "SkillSourceAmbiguous": "Multiple definitions match {name}; a blank Skill was created. Edit its details on the sheet.",
       "ItemTargetLabel": "Target an owned item and aspect",
       "ItemTargetChoose": "Choose an owned item target",
+      "AttributeKey": "Attribute key or Skill name",
       "ItemTargetEmpty": "No eligible owned items",
       "ItemTargetUnowned": "Owned item targets can be selected when this effect belongs to an actor.",
       "ItemTargetOption": "{name} — {aspect} ({type}, {id})",
+      "GrantSkillSummary": "Grant Skill: {name} Rank",
       "Aspect": {
         "to_hit": "To-Hit",
         "damage": "Damage",
@@ -204,8 +208,7 @@
           "placeholder": "e.g. Gunnery"
         },
         "mark": {
-          "label": "Advancement Mark",
-          "hint": "Set when you use this skill."
+          "label": "Advancement Mark"
         },
         "enabled": {
           "label": "Enable Modifiers",
@@ -290,6 +293,16 @@
       "UnownedAttack": "Add this Attack to an Actor before linking a source.",
       "Notes": "Notes",
       "Upgrades": "Upgrades",
+      "UpgradeTiers": "Rank Upgrades",
+      "UpgradeTiersHint": "Unlocks use effective Rank. Damage dice apply to linked Attacks; descriptions do not apply other effects automatically.",
+      "UpgradeDescription": "Upgrade description",
+      "UpgradeNotes": "Additional Upgrade Information",
+      "OriginalUpgrades": "Original Upgrade Formatting",
+      "UpgradeTooLong": "This original text is too long to convert automatically. Review it below and add its Rank upgrades manually.",
+      "UpgradeUnlocked": "Unlocked",
+      "UpgradeLocked": "Locked",
+      "AddUpgradeTier": "Add Rank Upgrade",
+      "DeleteUpgradeTier": "Delete Rank Upgrade",
       "NotesEffects": "Notes & Effects",
       "Flags": "Flags"
     },
@@ -444,6 +457,19 @@
       "Modifier": "Stat Mod",
       "Edit": "Edit ability scores"
     },
+    "Untrained": {
+      "Title": "Untrained Skill",
+      "Description": "Choose an unowned Attack or Utility Skill. Roll with Disadvantage using its Stat modifier; no Skill is added to your sheet.",
+      "Skill": "Skill",
+      "WorldSkill": "{name} (World)",
+      "CardLabel": "Untrained: Disadvantage",
+      "NoSkills": "No unowned active Skills are available. Add Skills to the world or enable a Skill compendium.",
+      "SelectSkill": "Select a Skill to roll.",
+      "Unavailable": "The selected Skill is no longer available.",
+      "InvalidSkill": "Select an available active Skill for a Crawler you own.",
+      "AlreadyOwned": "This Crawler already owns that Skill. Use its Skill row instead.",
+      "InvalidStat": "The Skill's Stat modifier is unavailable."
+    },
     "Roll": {
       "Ability": "Ability",
       "Defense": "Defense",
@@ -499,6 +525,7 @@
       "Attacks": "Attacks",
       "Skills": "Skills",
       "SkillsAndSpells": "Skills & Spells",
+      "TemporaryGearSkill": "Temporary Skill granted by active gear",
       "AddSkillOrSpell": "Add Skill / Spell",
       "ChooseSkillOrSpell": "Choose whether to create a Skill or a Spell.",
       "NoSkillsOrSpells": "No skills or spells.",

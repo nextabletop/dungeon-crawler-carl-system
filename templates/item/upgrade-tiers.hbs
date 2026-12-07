@@ -1,0 +1,59 @@
+<section class="dcc-item-upgrade-tiers dcc-box">
+  <div class="dcc-bar">{{localize "DCC.ItemSheet.UpgradeTiers"}}</div>
+  <p class="hint">{{localize "DCC.ItemSheet.UpgradeTiersHint"}}</p>
+  <ol class="dcc-upgrade-tier-list">
+    {{#each upgradeTiers}}
+    <li class="dcc-upgrade-tier">
+      {{#if @root.editable}}
+      <div class="form-group dcc-upgrade-rank">
+        <label for="{{@root.rootId}}-upgrade-{{index}}-rank">{{localize "DCC.Items.Rank"}}
+          <span class="dcc-upgrade-status" data-upgrade-tier-status="{{index}}">{{#if unlocked}}{{localize "DCC.ItemSheet.UpgradeUnlocked"}}{{else}}{{localize "DCC.ItemSheet.UpgradeLocked"}}{{/if}}</span>
+        </label>
+        <input id="{{@root.rootId}}-upgrade-{{index}}-rank" type="number" min="1" step="1"
+               name="system.upgradeTiers.{{index}}.rank" value="{{rank}}">
+      </div>
+      <div class="form-group dcc-upgrade-die">
+        <label for="{{@root.rootId}}-upgrade-{{index}}-die">{{localize "DCC.Item.FIELDS.die.label"}}</label>
+        <input id="{{@root.rootId}}-upgrade-{{index}}-die" type="text"
+               name="system.upgradeTiers.{{index}}.damageDie" value="{{damageDie}}"
+               placeholder="{{localize 'DCC.Item.FIELDS.die.placeholder'}}">
+      </div>
+      <button type="button" class="icon fa-solid fa-trash dcc-upgrade-delete" data-action="deleteUpgradeTier" data-upgrade-tier-index="{{index}}"
+              data-tooltip aria-label="{{localize 'DCC.ItemSheet.DeleteUpgradeTier'}}"></button>
+      <div class="form-group dcc-upgrade-description">
+        <label for="{{@root.rootId}}-upgrade-{{index}}-description">{{localize "DCC.Item.FIELDS.description.label"}}</label>
+        <textarea id="{{@root.rootId}}-upgrade-{{index}}-description" name="system.upgradeTiers.{{index}}.description"
+                  placeholder="{{localize 'DCC.ItemSheet.UpgradeDescription'}}">{{description}}</textarea>
+      </div>
+      {{else}}
+      <span class="dcc-upgrade-rank">{{localize "DCC.Items.Rank"}} {{rank}}
+        <span class="dcc-upgrade-status" data-upgrade-tier-status="{{index}}">{{#if unlocked}}{{localize "DCC.ItemSheet.UpgradeUnlocked"}}{{else}}{{localize "DCC.ItemSheet.UpgradeLocked"}}{{/if}}</span>
+      </span>
+      {{#if damageDie}}<span class="dcc-upgrade-die">{{localize "DCC.Item.FIELDS.die.label"}}: {{damageDie}}</span>{{/if}}
+      <div class="dcc-upgrade-description">{{description}}</div>
+      {{/if}}
+    </li>
+    {{/each}}
+  </ol>
+  {{#if editable}}
+  <input type="hidden" name="system.upgradesConverted" value="true" data-dtype="Boolean">
+  {{#if upgradeNotes}}
+  <div class="form-group dcc-upgrade-extra">
+    <label for="{{rootId}}-upgrade-notes">{{localize "DCC.ItemSheet.UpgradeNotes"}}</label>
+    <textarea id="{{rootId}}-upgrade-notes" name="system.upgradeNotes">{{upgradeNotes}}</textarea>
+  </div>
+  {{/if}}
+  {{else if upgradeNotes}}
+  <div class="dcc-upgrade-description"><strong>{{localize "DCC.ItemSheet.UpgradeNotes"}}:</strong> {{upgradeNotes}}</div>
+  {{/if}}
+  {{#if originalUpgrades}}
+  {{#if originalUpgradesTooLong}}<p class="notification warning">{{localize "DCC.ItemSheet.UpgradeTooLong"}}</p>{{/if}}
+  <details>
+    <summary>{{localize "DCC.ItemSheet.OriginalUpgrades"}}</summary>
+    <div class="dcc-item-view">{{{originalUpgrades}}}</div>
+  </details>
+  {{/if}}
+  {{#if editable}}
+  <button type="button" class="dcc-rollbtn" data-action="addUpgradeTier"><i class="fa-solid fa-plus" inert></i> {{localize "DCC.ItemSheet.AddUpgradeTier"}}</button>
+  {{/if}}
+</section>

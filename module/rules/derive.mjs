@@ -28,6 +28,13 @@ const cleanModifiers = (modifiers) => toList(modifiers).filter((m) => m && typeo
 const cleanItems = (items) => toList(items).filter((it) => it && idOf(it) != null);
 const itemById = items => new Map(items.map(item => [idOf(item), item]));
 
+const upgradeDamageDice = (item, rank) => (item?.system?.upgradeTiers ?? [])
+  .filter(tier => rank >= tier.rank)
+  .map(tier => String(tier.damageDie ?? '').trim())
+  .filter(Boolean)
+  .map(die => /^[+-]/.test(die) ? die : `+${die}`)
+  .join('');
+
 // One attack row's materialized values (_engine.js:379-395).
 // `rank` is the rank the attack used (a linked skill's base rank, else its own).
 // `itemBonus`/`itemPercent` are this item's resolveModifiers buckets, keyed by
@@ -81,7 +88,7 @@ const deriveItemRow = (item, context) => {
       statModifier: modifierFor(sys.stat), rank, itemBonus, itemPercent,
       hasToHit: (type !== 'pc' && !crawlerAttacks) || sys.stat !== '',
       damageStatModifier: type === 'pc' && STATS.includes(sys.damageStat) ? modifierFor(sys.damageStat) : 0,
-      damageModifierDice: itemDice[id]?.damage || '',
+      damageModifierDice: `${itemDice[id]?.damage || ''}${upgradeDamageDice(primarySkill, rank)}`,
       die: sys.die, damageBonus: sys.damageBonus, damageType: sys.damageType, floor,
       mob: type === 'mob', crawlerAttacks, mobToHitBase: sys.mobToHitBase, mobToHitNone: sys.mobToHitNone, mobNoDamage: sys.mobNoDamage,
     }));
@@ -101,7 +108,7 @@ const deriveItemRow = (item, context) => {
         statModifier: modifierFor(useStat), rank: useRank, itemBonus, itemPercent,
         hasToHit: (type !== 'pc' && !crawlerAttacks) || useStat !== '',
         damageStatModifier: type === 'pc' && STATS.includes(sys.damageStat) ? modifierFor(sys.damageStat) : 0,
-        damageModifierDice: itemDice[id]?.damage || '',
+        damageModifierDice: `${itemDice[id]?.damage || ''}${upgradeDamageDice(skill, useRank)}`,
         die: sys.die, damageBonus: sys.damageBonus, damageType: sys.damageType, floor,
         mob: type === 'mob', crawlerAttacks, mobToHitBase: sys.mobToHitBase, mobToHitNone: sys.mobToHitNone, mobNoDamage: sys.mobNoDamage,
       });

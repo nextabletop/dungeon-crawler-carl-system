@@ -1,5 +1,6 @@
 import { directDamage, healSlots, clampSlots } from '../rules/health.mjs';
-import { checkFormula, damageFormula, castPlan } from '../rules/combat.mjs';
+import { checkFormula, damageFormula, castPlan, signedFormula } from '../rules/combat.mjs';
+import { d20Expr } from '../rules/vehicle.mjs';
 import { postCard } from '../rolls/card.mjs';
 import { attackCardExtras, htmlToText, spellCardExtras } from '../rules/card.mjs';
 import {
@@ -8,10 +9,10 @@ import {
 import {
   isDue, planAdvancement, undoPush, undoPop, snapshot, restoreUpdates, levelUpBlocker, skillCheckSuccess,
 } from '../rules/advancement.mjs';
-import { ADVANCING_TYPES, UNDO_MAX, LEVEL_UP_STAT_POINTS } from '../config.mjs';
+import { ADVANCING_TYPES, STATS, UNDO_MAX, LEVEL_UP_STAT_POINTS } from '../config.mjs';
 import { gmLinkFor } from '../gm-link.mjs';
 import { floorEndBlocked } from '../rules/gm-screen.mjs';
-import { checkTypeLabel, isPassiveCheck } from '../rules/items.mjs';
+import { checkTypeLabel, isPassiveCheck, normName } from '../rules/items.mjs';
 import { attackSource, grantedAttack } from '../rules/item-links.mjs';
 import { mobTokenSize } from '../rules/token-size.mjs';
 
@@ -160,6 +161,24 @@ export default class DCCActor extends foundry.documents.Actor {
     return postCard(this, fields, isPassiveCheck(item.system) ? {} : { roll: checkFormula(bonus) }, options);
   }
 
+  /** Roll an unowned active Skill with Disadvantage, without creating an Item. */
+  async rollUntrainedSkill(item, options = {}) {
+    if (this.type !== 'pc' || !this.isOwner || item?.type !== 'skill' || item.visible === false
+      || isPassiveCheck(item.system) || !STATS.includes(item.system?.stat)) {
+      throw new Error(game.i18n.localize('DCC.Untrained.InvalidSkill'));
+    }
+    if (this.items.contents.some(owned => owned.type === 'skill' && normName(owned.name) === normName(item.name))) {
+      throw new Error(game.i18n.localize('DCC.Untrained.AlreadyOwned'));
+    }
+    const modifier = this.system.stats?.[item.system.stat]?.modifier;
+    if (!Number.isFinite(modifier)) throw new Error(game.i18n.localize('DCC.Untrained.InvalidStat'));
+    return postCard(this, {
+      name: item.name,
+      tag: checkTypeTag(item.system),
+      advantage: game.i18n.localize('DCC.Untrained.CardLabel'),
+    }, { roll: signedFormula(d20Expr('dis'), modifier) }, options);
+  }
+
   /**
    * Manual Skill Check (Roll20 rollSkillAdvancement): roll a bare d20 against
    * the stored base Rank and report Success/Failure without changing Rank.
@@ -194,16 +213,16 @@ export default class DCCActor extends foundry.documents.Actor {
     const hasSkillUse = Number.isInteger(skillUseIndex);
     const use = hasSkillUse ? item.system?.derived?.skillUses?.[skillUseIndex] : null;
     if (hasSkillUse && !use) return null;
-    if (this.type === 'mob' && which !== 'damage' && (use ?? item.system?.derived)?.mobToHitNone) return null;
-    if (which === 'damage' && item.system?.derived?.noDamage) {
+    const d = item.system?.derived ?? {};
+    const rollData = use ?? d;
+    if (this.type === 'mob' && which !== 'damage' && rollData.mobToHitNone) return null;
+    if (which === 'damage' && rollData.noDamage) {
       ui.notifications.warn(game.i18n.format('DCC.Roll.NoDamageWarning', { name: item.name }));
       return null;
     }
     if ((this.type === 'vehicle') && this.system.rollsWithGunner(which)) {
       return this.#vehicleGuard(() => rollVehicleWeapon(this, item, cardOptions));
     }
-    const d = item.system?.derived ?? {};
-    const rollData = use ?? d;
     if (which !== 'damage' && !Number.isFinite(rollData.toHit)) return null;
     const source = attackSource(item, this.items);
     if (!use && (source?.type === 'spell') && (which !== 'damage')) {
@@ -213,10 +232,10 @@ export default class DCCActor extends foundry.documents.Actor {
     const name = use?.label ? `${item.name} (${use.label})` : item.name;
     const extras = attackCardExtras(this.system, item.system, use ? use.range : item.system.range);
     if (which === 'damage') {
-      if (!Number.isFinite(d.damageBase)) return null;
+      if (!Number.isFinite(rollData.damageBase)) return null;
       return postCard(this, {
         name, tag: game.i18n.localize('DCC.Roll.Damage'), type: item.system.damageType ?? '', ...extras,
-      }, { damage: damageFormula(d.damageDice, d.damageBase) }, cardOptions);
+      }, { damage: damageFormula(rollData.damageDice, rollData.damageBase) }, cardOptions);
     }
     return postCard(this, {
       name,
