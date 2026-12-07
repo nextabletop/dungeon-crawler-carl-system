@@ -176,7 +176,7 @@ describe('item schemas', () => {
 
   it('attack is the canonical offensive-action record', () => {
     expect(keys(AttackModel)).toEqual([
-      ...base, 'stat', 'rank', 'mobToHitBase', 'mobToHitNone', 'mobNoDamage', 'primarySkillId', 'skillUses',
+      ...base, 'stat', 'rank', 'mobToHitBase', 'mobToHitNone', 'mobNoDamage', 'primarySkillId', 'damageEffectId', 'skillUses',
       'die', 'damageStat', 'damageBonus', 'damageType', 'range', 'gunnerSlot', 'skillName',
     ]);
     const schema = AttackModel.defineSchema();

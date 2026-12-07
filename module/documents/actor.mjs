@@ -215,6 +215,10 @@ export default class DCCActor extends foundry.documents.Actor {
     if (hasSkillUse && !use) return null;
     const d = item.system?.derived ?? {};
     const rollData = use ?? d;
+    if (rollData.damageEffectInvalid) {
+      ui.notifications.warn(game.i18n.localize('DCC.ItemSheet.InvalidDamageEffect'));
+      return null;
+    }
     if (this.type === 'mob' && which !== 'damage' && rollData.mobToHitNone) return null;
     if (which === 'damage' && rollData.noDamage) {
       ui.notifications.warn(game.i18n.format('DCC.Roll.NoDamageWarning', { name: item.name }));
@@ -229,7 +233,8 @@ export default class DCCActor extends foundry.documents.Actor {
       const attackBonus = this.type === 'mob' && this.system.mobCrawlerAttacks ? rollData.toHit : undefined;
       return this.castSpell(source, cardOptions, attackBonus);
     }
-    const name = use?.label ? `${item.name} (${use.label})` : item.name;
+    const attackName = use?.label ? `${item.name} (${use.label})` : item.name;
+    const name = rollData.damageEffectName ? `${attackName} - ${rollData.damageEffectName}` : attackName;
     const extras = attackCardExtras(this.system, item.system, use ? use.range : item.system.range);
     if (which === 'damage') {
       if (!Number.isFinite(rollData.damageBase)) return null;

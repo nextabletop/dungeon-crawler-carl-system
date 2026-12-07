@@ -155,6 +155,23 @@ describe('rollUntrainedSkill', () => {
 });
 
 describe('rollAttack', () => {
+  it('identifies a selected Damage Effect on the card and refuses a stale effect', async () => {
+    const actor = makeActor();
+    const attack = own(actor, makeItem('attack', 'Pugilism', { damageType: 'bludgeoning' }, {
+      toHit: 6, damageBase: 2, damageDice: '1d2+1d2+1d4', damageEffectName: 'Iron Punch',
+    }));
+    await actor.rollAttack(attack, 'damage');
+    expect(postCard.mock.calls[0][1].name).toBe('Pugilism - Iron Punch');
+    expect(postCard.mock.calls[0][2]).toEqual({ damage: '1d2+1d2+1d4 + 2' });
+    const savedUi = globalThis.ui;
+    globalThis.ui = { notifications: { warn: vi.fn() } };
+    try {
+      attack.system.derived.damageEffectInvalid = true;
+      expect(await actor.rollAttack(attack, 'damage')).toBeNull();
+      expect(ui.notifications.warn).toHaveBeenCalledOnce();
+      expect(postCard).toHaveBeenCalledOnce();
+    } finally { globalThis.ui = savedUi; }
+  });
   it('rolls a Crawler Mob attack bonus without adding Floor', async () => {
     const mob = new DCCActor({ type: 'mob', name: 'Carl', system: { mobCrawlerAttacks: true, floor: 3 } });
     const attack = own(mob, makeItem('attack', 'Foot Soldier', {}, { toHit: 10 }));

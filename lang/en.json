@@ -226,6 +226,11 @@
         "class": {
           "label": "Class"
         },
+        "damageEffectFor": {
+          "label": "Damage Effect For",
+          "hint": "Name of the Attack Skill this Damage Effect can accompany.",
+          "placeholder": "e.g. Pugilism"
+        },
         "range": {
           "label": "Range",
           "placeholder": "e.g. 50 feet"
@@ -279,6 +284,9 @@
       "SkillUses": "Skill Uses",
       "PrimarySkill": "Primary Skill",
       "PrimarySkillHint": "The Skill or Spell whose effective Rank this Attack uses. The Attack ability remains the default ability.",
+      "DamageEffect": "Damage Effect",
+      "InvalidDamageEffect": "Missing, untrained, or incompatible Damage Effect",
+      "RankDamageDice": "Rank Damage Dice",
       "MissingPrimarySkill": "The selected primary Skill or Spell is missing. This Attack uses Rank 0.",
       "MissingSkill": "The selected Skill or Spell is missing. This use rolls at Rank 0.",
       "MissingSkillOption": "Missing ({id})",
@@ -294,7 +302,7 @@
       "Notes": "Notes",
       "Upgrades": "Upgrades",
       "UpgradeTiers": "Rank Upgrades",
-      "UpgradeTiersHint": "Unlocks use effective Rank. Damage dice apply to linked Attacks; descriptions do not apply other effects automatically.",
+      "UpgradeTiersHint": "Unlocks use effective Rank. Damage dice apply to linked Attacks; Rank damage dice use the Attack Skill's Rank. Descriptions do not apply other effects automatically.",
       "UpgradeDescription": "Upgrade description",
       "UpgradeNotes": "Additional Upgrade Information",
       "OriginalUpgrades": "Original Upgrade Formatting",

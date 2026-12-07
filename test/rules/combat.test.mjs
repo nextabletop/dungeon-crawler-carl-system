@@ -1,11 +1,19 @@
 import { describe, it, expect } from 'vitest';
 import {
   attackToHit, damageLabel, mobToHit, mobEvade, manaAfterCast,
-  signedFormula, checkFormula, damageFormula, castPlan,
+  signedFormula, checkFormula, damageFormula, castPlan, rankDamageDie,
 } from '../../module/rules/combat.mjs';
 
 // Ported from character-sheet/__tests__/attacks.test.js
-// (rankDamageDie is excluded — an unfinished R20 stub, not ported per plan.)
+describe('rankDamageDie', () => {
+  it.each([
+    [0, ''], [1, '1'], [2, '1d2'], [3, '1d2'], [4, '1d4'], [5, '1d4'],
+    [6, '1d6'], [8, '1d8'], [10, '1d10'], [12, '1d12'], [14, '1d8+1d6'],
+    [16, '2d8'], [18, '1d10+1d8'], [20, '2d10'], [22, '2d10'],
+  ])('uses the rulebook table at Rank %i', (rank, expected) => {
+    expect(rankDamageDie(rank)).toBe(expected);
+  });
+});
 
 describe('attackToHit', () => {
   it('sums stat mod + rank + misc', () => {

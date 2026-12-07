@@ -271,6 +271,25 @@ describe('deriveCreature — Attacks', () => {
     ])).toMatchObject({ damageDice: '1d2+1d4+2d2+1d2', damageBase: 3 });
   });
 
+  it('applies a selected Iron Punch using separate effective effect and Attack Ranks', () => {
+    const items = [
+      attack('a', 'Pugilism', { primarySkillId: 'pug', damageEffectId: 'iron', die: '1d2' }),
+      skill('pug', 'Pugilism', { rank: 6, upgradeTiers: [{ rank: 5, damageDie: '+2d2' }] }),
+      skill('iron', 'Iron Punch', { rank: 4, damageEffectFor: 'Pugilism', attackDefaults: { die: '1d2' },
+        upgradeTiers: [{ rank: 5, rankDamageDice: 1 }, { rank: 15, rankDamageDice: 1 }] }),
+    ];
+    const result = modifiers => deriveCreature(pc({ items, modifiers })).items.a;
+    expect(result([])).toMatchObject({ damageDice: '1d2+2d2+1d2', damageEffectName: 'Iron Punch' });
+    expect(result([{ target: 'item:Iron Punch:rank', value: '1' }]).damageDice).toBe('1d2+2d2+1d2+1d6');
+    expect(result([{ target: 'item:Iron Punch:rank', value: '11' }, { target: 'item:Pugilism:rank', value: '8' }]).damageDice)
+      .toBe('1d2+2d2+1d2+1d8+1d6+1d8+1d6');
+    expect(deriveCreature(pc({ items: [items[0], items[1]] })).items.a.damageEffectInvalid).toBe(true);
+    expect(result([{ target: 'item:Iron Punch:rank', value: '-4' }]))
+      .toMatchObject({ damageEffectInvalid: true, damageDice: '1d2+2d2' });
+    expect(deriveCreature(pc({ items: [items[0], { ...items[1], name: 'Wrasslin' }, items[2]] })).items.a)
+      .toMatchObject({ damageEffectInvalid: true, damageDice: '1d2+2d2' });
+  });
+
   it('uses the linked Spell or alternate Skill tier dice independently and respects Mob No Damage', () => {
     const items = [
       attack('a', 'Magic', { die: 'none', linkedItemIds: ['s'], skillUses: [

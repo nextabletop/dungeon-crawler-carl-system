@@ -638,6 +638,21 @@ describe('sheetItemLists', () => {
   const it_ = (id, type, name, sort, system = {}, derived = {}) => ({
     id, type, name, img: `${id}.svg`, sort, system: { ...system, derived, _source: system },
   });
+  it('offers only trained, matching Damage Effects and retains a stale selection for correction', () => {
+    const { attacks } = sheetItemLists({
+      attack: [it_('a', 'attack', 'Punch', 0, { primarySkillId: 'p', damageEffectId: 'missing' }, { damageEffectInvalid: true })],
+      skill: [
+        it_('p', 'skill', 'Pugilism', 0, { rank: 6 }),
+        it_('i', 'skill', 'Iron Punch', 0, { rank: 1, damageEffectFor: 'Pugilism' }),
+        it_('u', 'skill', 'Untrained', 0, { rank: 0, damageEffectFor: 'Pugilism' }),
+        it_('w', 'skill', 'Other', 0, { rank: 1, damageEffectFor: 'Wrasslin' }),
+      ],
+    });
+    expect(attacks[0]).toMatchObject({
+      damageEffectId: 'missing', damageEffectInvalid: true,
+      damageEffects: [{ id: 'i', name: 'Iron Punch' }],
+    });
+  });
   const lists = sheetItemLists({
     attack: [
       it_('a2', 'attack', 'Zap Attack', 200, { stat: 'intelligence', linkedItemIds: ['p2'] }, { rank: 2, toHit: 3, damageLabel: '1d6+2 fire' }),
@@ -759,6 +774,10 @@ describe('sheetItemLists', () => {
     );
     const labels = JSON.parse(readFileSync(new URL('../../lang/en.json', import.meta.url), 'utf8'));
     expect(labels.DCC.Items.StatModifier).toBe('Mod');
+  });
+  it('allows wrapped damage buttons to grow without clipping their labels', () => {
+    const css = readFileSync(new URL('../../styles/system.css', import.meta.url), 'utf8');
+    expect(css).toMatch(/\.dcc-icell\.dcc-c-dmg \.dcc-rollbtn--wide \{[^}]*height: auto;[^}]*min-height: 24px;/);
   });
   it('attack rows carry the mob static To-Hit target (derived.mobToHit)', () => {
     const { attacks } = sheetItemLists({

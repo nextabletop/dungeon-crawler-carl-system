@@ -1,4 +1,5 @@
 import { DEFAULT_ITEM_ICONS, SYSTEM_ID } from '../config.mjs';
+import { normName } from './items.mjs';
 
 const LINKABLE_TYPES = new Set(['attack', 'gear', 'skill', 'spell', 'weapon']);
 const RANK_SOURCE_TYPES = new Set(['skill', 'spell']);
@@ -54,6 +55,13 @@ export function attackPrimarySkill(attack, items) {
     return RANK_SOURCE_TYPES.has(primary?.type) ? primary : null;
   }
   return RANK_SOURCE_TYPES.has(source?.type) ? source : null;
+}
+
+/** A Damage Effect explicitly declares the Attack Skill it can accompany. */
+export function damageEffectMatches(effect, skill) {
+  const target = normName(effect?.system?.damageEffectFor);
+  return effect?.type === 'skill' && skill?.type === 'skill'
+    && Boolean(target) && target === normName(skill.name);
 }
 
 /** The mutually linked Attack granted by a Skill, Spell, or Gear source, if one exists. */

@@ -25,6 +25,7 @@ export default class AttackModel extends BaseItemModel {
       mobToHitNone: bool(false),
       mobNoDamage: bool(false),
       primarySkillId: str(),
+      damageEffectId: str(),
       skillUses: new ArrayField(new SchemaField({
         label: str(),
         skillId: str(),

@@ -24,10 +24,12 @@ export default class SkillModel extends BaseItemModel {
       range: str(),
       cooldown: str(),
       limitations: str(),
+      damageEffectFor: str(),
       upgrades: html(),
       upgradeTiers: new ArrayField(new SchemaField({
         rank: int(5, { min: 1 }),
         damageDie: str(),
+        rankDamageDice: int(0, { min: 0, max: 20 }),
         description: str(),
       }), { required: true, nullable: false, initial: () => [] }),
       upgradeNotes: str(),

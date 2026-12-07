@@ -9,7 +9,7 @@ import { levelUpBlocker } from '../rules/advancement.mjs';
 import { UNLINKED, floorEndBlocked, floorEndsAvailable, isRosterPc, undoFloorEndBlockers } from '../rules/gm-screen.mjs';
 import { crewRoleChoices, crewRoleKey } from '../rules/crew.mjs';
 import { htmlToText } from '../rules/card.mjs';
-import { attackPrimarySkill, attackSource } from '../rules/item-links.mjs';
+import { attackPrimarySkill, attackSource, damageEffectMatches } from '../rules/item-links.mjs';
 import { checkTypeOf } from '../rules/items.mjs';
 
 /**
@@ -87,6 +87,8 @@ const attackRow = (item, items, stats) => {
   const source = attackSource(item, items);
   const primarySkill = attackPrimarySkill(item, items);
   const magical = source?.type === 'spell' || primarySkill?.type === 'spell';
+  const damageEffects = items.filter(candidate => damageEffectMatches(candidate, primarySkill)
+    && (candidate.system.derived?.rankEffective ?? candidate.system.rank) > 0);
   return {
     id: item.id,
     name: item.name,
@@ -103,6 +105,9 @@ const attackRow = (item, items, stats) => {
     mobToHitNone: d.mobToHitNone,
     noDamage: d.noDamage,
     damageLabel: String(d.damageLabel ?? '').trim(),
+    damageEffectId: item.system.damageEffectId ?? '',
+    damageEffectInvalid: Boolean(d.damageEffectInvalid),
+    damageEffects: damageEffects.map(effect => ({ id: effect.id, name: effect.name })),
     range: String(item.system.range ?? '').trim(),
     notes: htmlToText((item.system._source ?? item.system).description),
     skillUses: (d.skillUses ?? []).map(use => ({

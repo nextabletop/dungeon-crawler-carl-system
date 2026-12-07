@@ -30,7 +30,7 @@ export const upgradeTierRows = system => {
   const rank = Number.isFinite(system.derived?.rankEffective) ? system.derived.rankEffective : source.rank;
   const tiers = legacyUpgradeConversion(system)?.tiers ?? source.upgradeTiers ?? [];
   return tiers.map((tier, index) => ({
-    ...tier, index, unlocked: rank >= tier.rank,
+    ...tier, rankDamageDice: tier.rankDamageDice ?? 0, index, unlocked: rank >= tier.rank,
   }));
 };
 

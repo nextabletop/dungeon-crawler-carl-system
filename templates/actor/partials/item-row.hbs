@@ -31,6 +31,24 @@
   {{#if range}}
   <span class="dcc-skill-summary dcc-attack-range"><span class="dcc-skill-summary-field"><strong>{{localize "DCC.Items.Range"}}:</strong> {{range}}</span></span>
   {{/if}}
+  {{#if damageEffects.length}}
+  <span class="dcc-attack-effect">
+    <label for="{{@root.rootId}}-{{id}}-damage-effect">{{localize "DCC.ItemSheet.DamageEffect"}}</label>
+    <select id="{{@root.rootId}}-{{id}}-damage-effect" data-field="system.damageEffectId">
+      <option value="">{{localize "DCC.None"}}</option>
+      {{#each damageEffects}}<option value="{{id}}" {{#if (eq id ../damageEffectId)}}selected{{/if}}>{{name}}</option>{{/each}}
+      {{#if damageEffectInvalid}}<option value="{{damageEffectId}}" selected>{{localize "DCC.ItemSheet.InvalidDamageEffect"}}</option>{{/if}}
+    </select>
+  </span>
+  {{else if damageEffectInvalid}}
+  <span class="dcc-attack-effect">
+    <label for="{{@root.rootId}}-{{id}}-damage-effect">{{localize "DCC.ItemSheet.DamageEffect"}}</label>
+    <select id="{{@root.rootId}}-{{id}}-damage-effect" data-field="system.damageEffectId">
+      <option value="">{{localize "DCC.None"}}</option>
+      <option value="{{damageEffectId}}" selected>{{localize "DCC.ItemSheet.InvalidDamageEffect"}}</option>
+    </select>
+  </span>
+  {{/if}}
   {{#if notes}}
   <span class="dcc-attack-notes">{{notes}}</span>
   {{/if}}

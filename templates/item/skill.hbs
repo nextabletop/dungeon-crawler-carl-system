@@ -12,6 +12,9 @@
       {{formGroup systemFields.opposedStat value=systemSource.opposedStat options=selectOptions.opposedStat rootId=rootId}}
       {{/if}}
       {{formGroup systemFields.class value=systemSource.class rootId=rootId}}
+      {{#if (eq systemSource.checkType "passive")}}
+      {{formGroup systemFields.damageEffectFor value=systemSource.damageEffectFor rootId=rootId}}
+      {{/if}}
     </div>
     <div class="dcc-item-grid">
       {{formGroup systemFields.range value=systemSource.range rootId=rootId}}
@@ -29,11 +32,13 @@
       {{formGroup systemFields.onHotlist value=systemSource.onHotlist rootId=rootId}}
       {{/if}}
     </div>
-    {{#if systemSource.isAttack}}
+    {{#if (or systemSource.isAttack systemSource.damageEffectFor)}}
     <div class="dcc-item-grid">
       {{formGroup systemFields.attackDefaults.fields.die value=systemSource.attackDefaults.die label=(localize "DCC.Item.FIELDS.die.label") rootId=rootId}}
+      {{#if systemSource.isAttack}}
       {{formGroup systemFields.attackDefaults.fields.damageStat value=systemSource.attackDefaults.damageStat label=(localize "DCC.Item.FIELDS.damageStat.label") options=selectOptions.damageStat rootId=rootId}}
       {{formGroup systemFields.attackDefaults.fields.damageType value=systemSource.attackDefaults.damageType label=(localize "DCC.Item.FIELDS.damageType.label") rootId=rootId classes="dcc-item-wide"}}
+      {{/if}}
     </div>
     {{/if}}
   </div>

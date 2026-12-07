@@ -1084,6 +1084,7 @@ body.theme-dark .dcc:is(.sheet, .dcc-app):not(.theme-light),
    To Hit button and the row's edit control. */
 .dcc.sheet.actor .dcc-icell.dcc-c-dmg { min-width: 0; }
 .dcc.sheet.actor .dcc-c-dmg .dcc-rollbtn--wide { min-width: 0; max-width: 100%; line-height: 1.15; white-space: normal; overflow-wrap: anywhere; }
+.dcc.sheet.actor .dcc-icell.dcc-c-dmg .dcc-rollbtn--wide { height: auto; min-height: 24px; }
 .dcc.sheet.actor .dcc-ispell { font-size: 10px; color: var(--d-ink-dim); }
 .dcc:is(.sheet.actor, .sheet.item, .sheet.effect, .dcc-app) input.dcc-iinput {
   width: 38px;
@@ -1604,6 +1605,13 @@ body.theme-dark .dcc:is(.sheet, .dcc-app):not(.theme-light),
   grid-area: auto;
   grid-column: 1 / -1;
 }
+.dcc.sheet.actor .dcc-ilist--attacks > .dcc-irow > .dcc-attack-effect {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.dcc.sheet.actor .dcc-attack-effect select { max-width: 220px; }
 .dcc.sheet.actor .dcc-ilist--inventory > .dcc-inventory-row > .dcc-inventory-notes {
   grid-column: 1 / -1;
 }
@@ -2124,6 +2132,7 @@ body.theme-dark .dcc:is(.sheet, .dcc-app):not(.theme-light),
 .dcc.sheet.item .dcc-upgrade-tier { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end; gap: 8px 10px; }
 .dcc.sheet.item .dcc-upgrade-rank { grid-column: 1; grid-row: 1; }
 .dcc.sheet.item .dcc-upgrade-die { grid-column: 2; grid-row: 1; }
+.dcc.sheet.item .dcc-upgrade-rank-dice { grid-column: 1; }
 .dcc.sheet.item .dcc-upgrade-description { grid-column: 1 / -1; white-space: pre-wrap; }
 .dcc.sheet.item .dcc-upgrade-tier textarea { min-height: 48px; }
 .dcc.sheet.item .dcc-upgrade-status { color: var(--d-ink-dim); font-size: 11px; font-weight: normal; letter-spacing: normal; text-transform: none; }
