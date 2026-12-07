@@ -9,11 +9,19 @@
       per item type). An item listed on two tabs passes `idSuffix` (e.g. idSuffix="-inv" for a
       weapon's Inventory row, also listed under Attacks) so its row ids stay unique. --}}
 <li class="dcc-irow{{#unless isSpell}} draggable{{/unless}}{{#if attackNotes}} dcc-attack-row{{/if}}{{#if inventoryNotes}} dcc-inventory-row{{/if}}" data-item-id="{{id}}">
+  <span class="dcc-row-name">
+  {{#if hasDetails}}
+  <button type="button" class="dcc-row-caret" data-action="toggleRowDetails" data-view-only
+          data-details-key="{{#if skillDetails}}skill{{else if attackNotes}}attack{{else}}inventory{{/if}}-{{id}}"
+          aria-expanded="false" aria-controls="{{@root.rootId}}-{{id}}{{idSuffix}}{{#if skillDetails}}-skill{{else}}-attack{{/if}}-details"
+          aria-label="{{localize 'DCC.Items.ToggleDetails' name=name}}"><i class="fa-solid fa-caret-right" aria-hidden="true"></i></button>
+  {{/if}}
   <button type="button" class="dcc-iname" id="{{@root.rootId}}-{{id}}{{#if isSpell}}-attack{{/if}}{{idSuffix}}-name" data-action="editItem" data-view-only data-tooltip="{{localize 'DCC.Items.Edit'}}">
     <img src="{{img}}" alt="" width="20" height="20">
     <span>{{name}}</span>
     {{#if temporary}}<i class="fa-solid fa-link" data-tooltip="{{localize 'DCC.Items.TemporaryGearSkill'}}" aria-label="{{localize 'DCC.Items.TemporaryGearSkill'}}"></i>{{/if}}
   </button>
+  </span>
   {{> @partial-block}}
   <span class="dcc-icontrols">
     {{#if isSkillPotion}}{{#if @root.editable}}
@@ -28,9 +36,6 @@
     {{/if}}
   </span>
   {{#if attackNotes}}
-  {{#if range}}
-  <span class="dcc-skill-summary dcc-attack-range"><span class="dcc-skill-summary-field"><strong>{{localize "DCC.Items.Range"}}:</strong> {{range}}</span></span>
-  {{/if}}
   {{#if damageEffects.length}}
   <span class="dcc-attack-effect">
     <label for="{{@root.rootId}}-{{id}}-damage-effect">{{localize "DCC.ItemSheet.DamageEffect"}}</label>
@@ -49,13 +54,22 @@
     </select>
   </span>
   {{/if}}
-  {{#if notes}}
-  <span class="dcc-attack-notes">{{notes}}</span>
   {{/if}}
-  {{/if}}
-  {{#if inventoryNotes}}
-  {{#if notes}}
-  <span class="dcc-inventory-notes">{{notes}}</span>
-  {{/if}}
+  {{#if hasDetails}}
+  <div class="dcc-row-details" id="{{@root.rootId}}-{{id}}{{idSuffix}}{{#if skillDetails}}-skill{{else}}-attack{{/if}}-details" hidden>
+    {{#if skillDetails}}
+    {{#if summary.length}}
+    <span class="dcc-skill-summary-fields">
+      {{#each summary}}<span class="dcc-skill-summary-field"><strong>{{localize label}}:</strong> {{value}}</span>{{/each}}
+    </span>
+    {{/if}}
+    {{#if notes}}<span class="dcc-skill-notes">{{notes}}</span>{{/if}}
+    {{/if}}
+    {{#if attackNotes}}
+    {{#if range}}<span class="dcc-skill-summary-field"><strong>{{localize "DCC.Items.Range"}}:</strong> {{range}}</span>{{/if}}
+    {{#if notes}}<span class="dcc-attack-notes">{{notes}}</span>{{/if}}
+    {{/if}}
+    {{#if inventoryNotes}}{{#if notes}}<span class="dcc-inventory-notes">{{notes}}</span>{{/if}}{{/if}}
+  </div>
   {{/if}}
 </li>

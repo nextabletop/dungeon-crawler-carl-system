@@ -25,7 +25,7 @@ export const isItemModifier = effect => {
 };
 
 export function hideItemModifierControls(element) {
-  for (const name of ['disabled', 'transfer', 'statuses', 'showIcon']) {
+  for (const name of ['disabled', 'transfer', 'showIcon']) {
     const group = element.querySelector(`[name="${name}"]`)?.closest('.form-group');
     if (group) {
       group.hidden = true;
@@ -117,8 +117,11 @@ export default class DCCActiveEffectConfig extends foundry.applications.sheets.A
       if (this.tabGroups?.sheet === 'duration') this.changeTab('details', 'sheet');
       hideItemModifierControls(this.element);
     }
-    const conditionsLabel = this.element.querySelector('.form-group.statuses > label');
-    if (conditionsLabel) conditionsLabel.textContent = game.i18n.localize('DCC.Effect.FoundryConditions');
+    const conditions = this.element.querySelector('.form-group.statuses');
+    if (conditions) {
+      conditions.hidden = true;
+      conditions.classList.add('dcc-modifier-hidden');
+    }
 
     const actor = effectActor(this.document);
     const targets = itemTargetOptions(actor?.items?.contents);

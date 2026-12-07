@@ -25,15 +25,22 @@
     {{#if ../mob}}
     <li class="dcc-irow draggable dcc-mob-attack-row" data-item-id="{{id}}">
       <div class="dcc-mob-attack-main">
-        <img class="dcc-mob-attack-icon" src="{{img}}" alt="" width="20" height="20">
+        <span class="dcc-row-name">
+        {{#if notes}}
+        <button type="button" class="dcc-row-caret" data-action="toggleRowDetails" data-view-only data-details-key="attack-{{id}}"
+                aria-expanded="false" aria-controls="{{@root.rootId}}-{{id}}-attack-details"
+                aria-label="{{localize 'DCC.Items.ToggleDetails' name=name}}"><i class="fa-solid fa-caret-right" aria-hidden="true"></i></button>
+        {{/if}}
         <button type="button" class="dcc-iname dcc-mob-attack-name" id="{{@root.rootId}}-{{id}}-name" data-action="editItem" data-view-only data-tooltip="{{name}}">
+          <img class="dcc-mob-attack-icon" src="{{img}}" alt="" width="20" height="20">
           <span>{{name}}</span>
         </button>
+        </span>
         {{#if @root.system.mobCrawlerAttacks}}
         {{#if mobToHitNone}}<span class="dcc-mob-attack-to-hit">{{localize "DCC.None"}}</span>{{else}}
         {{#if hasToHit}}
         <button type="button" class="dcc-rollbtn dcc-mob-attack-to-hit" id="{{@root.rootId}}-{{id}}-rollAttack-toHit" data-action="rollAttack" data-roll="toHit"
-                data-tooltip="{{localize 'DCC.Roll.ToHit'}}">{{numberFormat toHit sign=true}}</button>
+                data-tooltip="{{localize 'DCC.Roll.ToHit'}} · {{localize 'DCC.RollOptions.Hint'}}">{{numberFormat toHit sign=true}}</button>
         {{/if}}
         {{/if}}
         {{else}}
@@ -60,7 +67,7 @@
               data-tooltip aria-label="{{localize 'DCC.Items.Delete'}}"></button>
       {{/if}}
       {{#if notes}}
-      <span class="dcc-attack-notes">{{notes}}</span>
+      <div class="dcc-row-details" id="{{@root.rootId}}-{{id}}-attack-details" hidden><span class="dcc-attack-notes">{{notes}}</span></div>
       {{/if}}
     </li>
     {{else}}
@@ -70,7 +77,7 @@
       <span class="dcc-icell">
         {{#if hasToHit}}
         <button type="button" class="dcc-rollbtn" id="{{@root.rootId}}-{{id}}-rollAttack-toHit" data-action="rollAttack" data-roll="toHit"
-                data-tooltip="{{#if skillMissing}}{{localize 'DCC.ItemSheet.MissingPrimarySkill'}}{{else}}{{#if isSpell}}{{localize 'DCC.Items.CastTooltip'}}{{else}}{{skillName}}{{/if}}{{/if}}">{{numberFormat toHit sign=true}}</button>
+                data-tooltip="{{#if skillMissing}}{{localize 'DCC.ItemSheet.MissingPrimarySkill'}} · {{localize 'DCC.RollOptions.Hint'}}{{else}}{{#if isSpell}}{{localize 'DCC.Items.CastTooltip'}}{{else}}{{skillName}} · {{localize 'DCC.RollOptions.Hint'}}{{/if}}{{/if}}">{{numberFormat toHit sign=true}}</button>
         {{/if}}
       </span>
       <span class="dcc-icell dcc-c-dmg">
@@ -85,16 +92,23 @@
     {{/if}}
     {{#each skillUses}}
     <li class="dcc-irow dcc-attack-use" data-item-id="{{attackId}}">
+      <span class="dcc-row-name">
+      {{#unless ../../mob}}{{#if range}}
+      <button type="button" class="dcc-row-caret" data-action="toggleRowDetails" data-view-only data-details-key="attack-{{attackId}}-use-{{index}}"
+              aria-expanded="false" aria-controls="{{@root.rootId}}-{{attackId}}-use-{{index}}-details"
+              aria-label="{{localize 'DCC.Items.ToggleDetails' name=name}}"><i class="fa-solid fa-caret-right" aria-hidden="true"></i></button>
+      {{/if}}{{/unless}}
       <button type="button" class="dcc-iname" id="{{@root.rootId}}-{{attackId}}-use-{{index}}-name" data-action="editItem" data-view-only>
         <span>{{name}}</span>
       </button>
+      </span>
       {{#if ../../mob}}
       <span class="dcc-icell">
         {{#if @root.system.mobCrawlerAttacks}}
         {{#if mobToHitNone}}<span>{{localize "DCC.None"}}</span>{{else}}
         {{#if hasToHit}}
         <button type="button" class="dcc-rollbtn" id="{{@root.rootId}}-{{attackId}}-use-{{index}}-toHit" data-action="rollAttack" data-roll="toHit"
-                data-skill-use-index="{{index}}" data-tooltip="{{#if missing}}{{localize 'DCC.ItemSheet.MissingSkill'}}{{else}}{{skillName}}{{/if}}">{{numberFormat toHit sign=true}}</button>
+                data-skill-use-index="{{index}}" data-tooltip="{{#if missing}}{{localize 'DCC.ItemSheet.MissingSkill'}}{{else}}{{skillName}}{{/if}} · {{localize 'DCC.RollOptions.Hint'}}">{{numberFormat toHit sign=true}}</button>
         {{/if}}
         {{/if}}
         {{else}}
@@ -108,7 +122,7 @@
       <span class="dcc-icell">
         {{#if hasToHit}}
         <button type="button" class="dcc-rollbtn" id="{{@root.rootId}}-{{attackId}}-use-{{index}}-toHit" data-action="rollAttack" data-roll="toHit"
-                data-skill-use-index="{{index}}" data-tooltip="{{#if missing}}{{localize 'DCC.ItemSheet.MissingSkill'}}{{else}}{{skillName}}{{/if}}">{{numberFormat toHit sign=true}}</button>
+                data-skill-use-index="{{index}}" data-tooltip="{{#if missing}}{{localize 'DCC.ItemSheet.MissingSkill'}}{{else}}{{skillName}}{{/if}} · {{localize 'DCC.RollOptions.Hint'}}">{{numberFormat toHit sign=true}}</button>
         {{/if}}
       </span>
       {{/if}}
@@ -123,7 +137,7 @@
       <span></span>
       {{#unless ../../mob}}
       {{#if range}}
-      <span class="dcc-skill-summary dcc-attack-range"><span class="dcc-skill-summary-field"><strong>{{localize "DCC.Items.Range"}}:</strong> {{range}}</span></span>
+      <div class="dcc-row-details" id="{{@root.rootId}}-{{attackId}}-use-{{index}}-details" hidden><span class="dcc-skill-summary-field"><strong>{{localize "DCC.Items.Range"}}:</strong> {{range}}</span></div>
       {{/if}}
       {{/unless}}
     </li>

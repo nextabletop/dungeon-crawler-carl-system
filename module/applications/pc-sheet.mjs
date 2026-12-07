@@ -5,6 +5,9 @@ import { ITEM_SLOTS, HOTLIST_CAP, ACCESSORY_CAP, APP_CLASSES } from '../config.m
 import { dropRace, dropClass } from '../rules/race.mjs';
 import { skillPotionBonus } from '../rules/skill-potion.mjs';
 import { chooseUntrainedSkill } from './skill-choices.mjs';
+import { chooseRollOptions } from './roll-options.mjs';
+import { isPassiveCheck } from '../rules/items.mjs';
+import { attackSource } from '../rules/item-links.mjs';
 
 /** Inventory slot <select> choices: value -> label key. */
 const SLOT_OPTIONS = Object.freeze(Object.fromEntries(ITEM_SLOTS.map(s => [s, `DCC.Slot.${s}`])));
@@ -211,15 +214,17 @@ export default class PcSheet extends DCCCreatureSheet {
     await this._createOwnedItem(type);
   }));
 
-  #untrainedSkill = singleFlight(() => runGuarded(async () => {
+  #untrainedSkill = singleFlight(event => runGuarded(async () => {
     if (!this.isEditable || !this.actor.isOwner || !(await this._flushForm())) return;
     const skill = await chooseUntrainedSkill(this.actor, game.packs, game.items);
     if (!skill || !this.isEditable || !this.actor.isOwner || !(await this._flushForm())) return;
-    await this.actor.rollUntrainedSkill(skill);
+    const checkOptions = await chooseRollOptions(event, this);
+    if (checkOptions === null || !this.isEditable || !this.actor.isOwner) return;
+    await this.actor.rollUntrainedSkill(skill, ...(checkOptions === undefined ? [] : [{ checkOptions }]));
   }));
 
-  static async #onRollUntrainedSkill() {
-    await this.#untrainedSkill();
+  static async #onRollUntrainedSkill(event) {
+    await this.#untrainedSkill(event);
   }
 
   /** @this {PcSheet} */
@@ -232,12 +237,18 @@ export default class PcSheet extends DCCCreatureSheet {
    * rolls and macros share it; the sheet only resolves the item.
    * @this {PcSheet}
    */
-  static async #onUseHotlist(_event, target) {
+  static async #onUseHotlist(event, target) {
     const item = this._itemFromTarget(target);
     if (!item) return;
     if (skillPotionBonus(item) !== undefined) return this._useSkillPotion(item);
     if (!(await this._flushForm())) return;
-    await this.document.useHotlistItem(item);
+    const source = item.type === 'attack' ? attackSource(item, this.document.items) : item;
+    const rollable = ['attack', 'skill', 'spell'].includes(item.type)
+      && !(source?.type === 'spell' && isPassiveCheck(source.system))
+      && !(item.type === 'skill' && isPassiveCheck(item.system));
+    const checkOptions = rollable ? await chooseRollOptions(event, this) : undefined;
+    if (checkOptions === null) return;
+    await this.document.useHotlistItem(item, ...(checkOptions === undefined ? [] : [{ checkOptions }]));
   }
 
   #manageAchievement = singleFlight((id, remove = false) => runGuarded(async () => {
@@ -275,11 +286,11 @@ export default class PcSheet extends DCCCreatureSheet {
         window: { title },
         position: { width: 520 },
         content: `
-          <div class="form-group stacked">
+          <div class="form-group dcc-achievement-field">
             <label for="dcc-achievement-name">${escape(localize('DCC.Sheet.Name'))}</label>
             <input id="dcc-achievement-name" name="name" type="text" value="${escape(draft.name)}">
           </div>
-          <div class="form-group stacked">
+          <div class="form-group dcc-achievement-field">
             <label for="dcc-achievement-notes">${escape(localize('DCC.Bio.Notes'))}</label>
             <textarea id="dcc-achievement-notes" name="notes" rows="8">\n${escape(draft.notes)}</textarea>
           </div>`,

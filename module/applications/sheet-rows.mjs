@@ -89,6 +89,8 @@ const attackRow = (item, items, stats) => {
   const magical = source?.type === 'spell' || primarySkill?.type === 'spell';
   const damageEffects = items.filter(candidate => damageEffectMatches(candidate, primarySkill)
     && (candidate.system.derived?.rankEffective ?? candidate.system.rank) > 0);
+  const range = String(item.system.range ?? '').trim();
+  const notes = htmlToText((item.system._source ?? item.system).description);
   return {
     id: item.id,
     name: item.name,
@@ -108,8 +110,9 @@ const attackRow = (item, items, stats) => {
     damageEffectId: item.system.damageEffectId ?? '',
     damageEffectInvalid: Boolean(d.damageEffectInvalid),
     damageEffects: damageEffects.map(effect => ({ id: effect.id, name: effect.name })),
-    range: String(item.system.range ?? '').trim(),
-    notes: htmlToText((item.system._source ?? item.system).description),
+    range,
+    notes,
+    hasDetails: Boolean(range || notes),
     skillUses: (d.skillUses ?? []).map(use => ({
       ...use,
       attackId: item.id,
@@ -134,6 +137,7 @@ const skillRow = (item, stats) => {
   const summary = [
     ['DCC.Items.Range', src.range],
     ['DCC.Items.Cooldown', src.cooldown],
+    ['DCC.Item.FIELDS.limitations.label', src.limitations],
   ];
   const row = {
     id: item.id,
@@ -156,6 +160,7 @@ const skillRow = (item, stats) => {
     isOpposed: src.checkType === 'opposed',
     isPassive,
     onHotlist: src.onHotlist,
+    notes: htmlToText(src.description),
   };
   if (item.type === 'spell') {
     row.cost = d.manaCostEffective;
@@ -168,6 +173,7 @@ const skillRow = (item, stats) => {
     .filter(([, value]) => value !== undefined && value !== null && String(value).trim() !== '')
     .map(([label, value]) => ({ label, value }));
   row.hasSummary = row.summary.length > 0;
+  row.hasDetails = row.hasSummary || Boolean(row.notes);
   return row;
 };
 
@@ -272,6 +278,7 @@ export const buffRows = (effects = [], items = []) => {
 const inventoryRow = (item, occupants) => {
   const src = item.system._source ?? item.system;
   const worn = GEAR_SLOTS.includes(src.slot);
+  const notes = htmlToText(src.description);
   const row = {
     id: item.id,
     name: item.name,
@@ -282,7 +289,8 @@ const inventoryRow = (item, occupants) => {
     slot: src.slot,
     active: src.active,
     onHotlist: src.onHotlist,
-    notes: htmlToText(src.description),
+    notes,
+    hasDetails: Boolean(notes),
     worn,
     slotConflict: worn && (occupants[src.slot]?.id !== item.id),
   };
@@ -435,12 +443,12 @@ export const undoFloorView = (seq, rows, editable) => {
 /** Attributes that wire a control to a write; such a control is never re-enabled for a viewer. */
 const WRITE_ATTRS = ['name', 'data-field', 'data-crew-role'];
 
-/** Sheet actions a viewer may use: each only opens another document's sheet. */
-export const VIEW_ONLY_ACTIONS = Object.freeze(new Set(['editItem', 'editEffect', 'openCrew', 'openCrewing']));
+/** Sheet actions a viewer may use without changing a document. */
+export const VIEW_ONLY_ACTIONS = Object.freeze(new Set(['editItem', 'editEffect', 'openCrew', 'openCrewing', 'toggleRowDetails']));
 
 /**
  * Is `el` an allow-listed view-only control? It must carry `data-view-only`,
- * be either an open-a-sheet button (`data-action` in VIEW_ONLY_ACTIONS) or a
+ * be either a view-only action (`data-action` in VIEW_ONLY_ACTIONS) or a
  * crew quick-roll select (`data-crew-roll`: the roll path checks Observer
  * itself), and have none of the write wiring: a `name` (actor form field),
  * `data-field` (inline item edit) or `data-crew-role` (crew role select).

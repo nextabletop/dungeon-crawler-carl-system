@@ -1,5 +1,4 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { readFileSync } from 'node:fs';
 
 class CoreEffectConfig {
   async _onRender() {}
@@ -39,7 +38,7 @@ describe('owned effect target options', () => {
     });
 
     it('hides the requested fields and duration tab without removing form values', () => {
-      const groups = Object.fromEntries(['disabled', 'transfer', 'statuses', 'showIcon'].map(name =>
+      const groups = Object.fromEntries(['disabled', 'transfer', 'showIcon'].map(name =>
         [name, { hidden: false, classList: { add: vi.fn() } }]));
       const tabs = Array.from({ length: 2 }, () => ({ hidden: false, classList: { add: vi.fn() } }));
       const element = {
@@ -73,19 +72,22 @@ describe('effect editor form behavior', () => {
     game.packs = originalPacks;
   });
 
-  it('renames the native conditions field without changing its label association', async () => {
-    const label = { textContent: 'Status Conditions', htmlFor: 'effect-statuses' };
-    const english = JSON.parse(readFileSync(new URL('../../lang/en.json', import.meta.url), 'utf8'));
-    vi.stubGlobal('game', {
-      i18n: { localize: key => key.split('.').reduce((entry, part) => entry?.[part], english) },
-    });
+  it.each([
+    { parent: actor },
+    { parent: { documentName: 'Item' } },
+    { parent: { documentName: 'Item' }, flags: { 'dungeon-crawler-carl': { category: 'buff' } } },
+  ])('hides native conditions without removing their form value', async document => {
+    const group = { hidden: false, classList: { add: vi.fn() }, value: ['existing'] };
     const sheet = new EffectSheet();
+    sheet.document = document;
     sheet.element = {
-      querySelector: selector => selector === '.form-group.statuses > label' ? label : null,
+      querySelector: selector => selector === '.form-group.statuses' ? group : null,
       querySelectorAll: () => [],
     };
     await sheet._onRender({}, {});
-    expect(label).toEqual({ textContent: 'Foundry Conditions', htmlFor: 'effect-statuses' });
+    expect(group.hidden).toBe(true);
+    expect(group.classList.add).toHaveBeenCalledWith('dcc-modifier-hidden');
+    expect(group.value).toEqual(['existing']);
   });
 
   const fixture = async ({ parent = actor, typeValue = 'dcc', keyValue = 'strength', editable = true, tab = 'details' } = {}) => {

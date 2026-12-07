@@ -7,7 +7,7 @@ vi.mock('../../module/rules/race.mjs', async importOriginal => ({
 }));
 
 foundry.applications.api = { HandlebarsApplicationMixin: base => base, DialogV2: { wait: vi.fn(), confirm: vi.fn() } };
-foundry.applications.sheets = { ActorSheet: class { async _onDropItem() { return 'core drop'; } } };
+foundry.applications.sheets = { ActorSheet: class { async _onDropItem() { return 'core drop'; } async _onRender() {} } };
 foundry.utils.escapeHTML = text => text.replaceAll('<', '&lt;');
 globalThis.ui = { notifications: { error: vi.fn(), warn: vi.fn() } };
 
@@ -54,6 +54,7 @@ describe('Crawler achievements', () => {
       form: { elements: { namedItem: name => ({ value: name === 'name' ? '  Second  ' : 'One\nTwo' }) } },
     }));
     await edit.call(sheet, null, { dataset: {} });
+    expect(wait.mock.calls[0][0].content).toContain('class="form-group dcc-achievement-field"');
     const added = source.achievements[1];
     expect(added).toEqual({ id: expect.any(String), name: 'Second', notes: 'One\nTwo' });
     expect(added.id).not.toBe(entry.id);
@@ -82,6 +83,59 @@ describe('Crawler achievements', () => {
     expect(wait).not.toHaveBeenCalled();
     expect(confirm).not.toHaveBeenCalled();
     expect(sheet.document.update).not.toHaveBeenCalled();
+  });
+});
+
+describe('row details', () => {
+  const toggle = ActorSheetBase.DEFAULT_OPTIONS.actions.toggleRowDetails;
+  const makeRow = key => {
+    const details = { hidden: true };
+    const attrs = { 'aria-expanded': 'false' };
+    const icon = { classList: { toggle: vi.fn() } };
+    const button = {
+      dataset: { detailsKey: key },
+      getAttribute: name => attrs[name],
+      setAttribute: (name, value) => { attrs[name] = value; },
+      closest: () => ({ querySelector: () => details }),
+      querySelector: () => icon,
+    };
+    return { details, button };
+  };
+
+  it('places each caret before its name and keeps the buff toggle next to edit', () => {
+    const read = path => readFileSync(new URL(`../../templates/actor/${path}`, import.meta.url), 'utf8');
+    const item = read('partials/item-row.hbs');
+    const buff = read('partials/buff-list.hbs');
+    const attack = read('partials/attack-list.hbs');
+    const achievement = read('pc/achievements.hbs');
+    expect(item.indexOf('data-action="toggleRowDetails"')).toBeLessThan(item.indexOf('data-action="editItem"'));
+    expect(buff.indexOf('data-action="toggleRowDetails"')).toBeLessThan(buff.indexOf('data-action="editEffect"'));
+    expect(buff.indexOf('data-action="toggleEffect"')).toBeLessThan(buff.indexOf('data-action="editEffect"', buff.indexOf('class="dcc-icontrols"')));
+    expect(attack.indexOf('data-action="toggleRowDetails"')).toBeLessThan(attack.indexOf('dcc-mob-attack-name'));
+    expect(attack.indexOf('dcc-mob-attack-name')).toBeLessThan(attack.indexOf('dcc-mob-attack-icon'));
+    expect(attack.lastIndexOf('data-action="toggleRowDetails"')).toBeLessThan(attack.indexOf('data-skill-use-index'));
+    expect(achievement).toContain('<summary>{{name}}</summary>');
+  });
+
+  it('toggles details for viewers and preserves each row independently across rerenders', async () => {
+    const sheet = makeSheet();
+    sheet.isEditable = false;
+    const first = makeRow('skill-one');
+    const other = makeRow('inventory-one');
+    toggle.call(sheet, null, first.button);
+    expect(first.details.hidden).toBe(false);
+    expect(first.button.getAttribute('aria-expanded')).toBe('true');
+    expect(other.details.hidden).toBe(true);
+
+    const restored = makeRow('skill-one');
+    sheet.element = { querySelectorAll: selector => selector === '[data-action="toggleRowDetails"]' ? [restored.button, other.button] : [] };
+    await sheet._onRender({}, {});
+    expect(restored.details.hidden).toBe(false);
+    expect(restored.button.getAttribute('aria-expanded')).toBe('true');
+    expect(other.details.hidden).toBe(true);
+    toggle.call(sheet, null, restored.button);
+    expect(restored.details.hidden).toBe(true);
+    expect(restored.button.getAttribute('aria-expanded')).toBe('false');
   });
 });
 
@@ -504,6 +558,85 @@ describe('Crawler untrained Skill action', () => {
     await rollUntrainedSkill.call(sheet);
     await rollUntrainedSkill.call(sheet);
     expect(sheet.actor.rollUntrainedSkill).not.toHaveBeenCalled();
+  });
+
+  it('cancels the roll options after selecting an untrained Skill without rolling', async () => {
+    const sheet = makeSheet();
+    sheet.actor = { isOwner: true, items: new Map(), rollUntrainedSkill: vi.fn() };
+    sheet._flushForm = vi.fn(async () => true);
+    foundry.applications.api.DialogV2.wait
+      .mockImplementationOnce(async dialog => dialog.buttons[0].callback(null, {
+        form: { elements: { namedItem: () => ({ value: '0' }) } },
+      }))
+      .mockResolvedValueOnce(null);
+    await rollUntrainedSkill.call(sheet, { shiftKey: true });
+    expect(sheet.actor.rollUntrainedSkill).not.toHaveBeenCalled();
+  });
+});
+
+describe('Spell roll options', () => {
+  const castSpell = CreatureSheet.DEFAULT_OPTIONS.actions.castSpell;
+  const attack = ActorSheetBase.DEFAULT_OPTIONS.actions.rollAttack;
+  const hotlist = PcSheet.DEFAULT_OPTIONS.actions.useHotlist;
+  beforeEach(() => vi.clearAllMocks());
+
+  it('cancels before casting and passes accepted options to the cast', async () => {
+    const sheet = makeSheet();
+    const spell = { type: 'spell', system: { checkType: 'attack' } };
+    sheet._itemFromTarget = vi.fn(() => spell);
+    sheet._flushForm = vi.fn(async () => true);
+    sheet.document.castSpell = vi.fn();
+    foundry.applications.api.DialogV2.wait
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ mode: 'adv', modifier: '-2', difficulty: '0' });
+    await castSpell.call(sheet, { shiftKey: true }, {});
+    expect(sheet.document.castSpell).not.toHaveBeenCalled();
+    await castSpell.call(sheet, { shiftKey: true }, {});
+    expect(sheet.document.castSpell).toHaveBeenCalledWith(spell, {
+      checkOptions: { mode: 'adv', modifier: -2, difficulty: 0 },
+    });
+  });
+
+  it('does not prompt for passive spells', async () => {
+    const sheet = makeSheet();
+    const spell = { type: 'spell', system: { checkType: 'passive' } };
+    sheet._itemFromTarget = vi.fn(() => spell);
+    sheet._flushForm = vi.fn(async () => true);
+    sheet.document.castSpell = vi.fn();
+    await castSpell.call(sheet, { shiftKey: true }, {});
+    expect(foundry.applications.api.DialogV2.wait).not.toHaveBeenCalled();
+    expect(sheet.document.castSpell).toHaveBeenCalledWith(spell);
+  });
+
+  it('cancels linked spell attacks and hotlist casts before dispatch', async () => {
+    const sheet = makeSheet();
+    const spell = { id: 's', type: 'spell', system: { checkType: 'attack', linkedItemIds: ['a'] } };
+    const item = { id: 'a', type: 'attack', system: { linkedItemIds: ['s'] } };
+    sheet.document.type = 'pc';
+    sheet.document.system = {};
+    sheet.document.items = { contents: [item, spell] };
+    sheet.document.rollAttack = vi.fn();
+    sheet.document.useHotlistItem = vi.fn();
+    sheet._flushForm = vi.fn(async () => true);
+    sheet._itemFromTarget = vi.fn().mockReturnValueOnce(item).mockReturnValueOnce(spell);
+    foundry.applications.api.DialogV2.wait.mockResolvedValue(null);
+    await attack.call(sheet, { shiftKey: true }, { dataset: { roll: 'toHit' } });
+    await hotlist.call(sheet, { shiftKey: true }, {});
+    expect(sheet.document.rollAttack).not.toHaveBeenCalled();
+    expect(sheet.document.useHotlistItem).not.toHaveBeenCalled();
+  });
+
+  it('does not prompt for damage', async () => {
+    const sheet = makeSheet();
+    sheet.document.type = 'pc';
+    sheet.document.items = { contents: [] };
+    sheet.document.rollAttack = vi.fn();
+    sheet._flushForm = vi.fn(async () => true);
+    const item = { type: 'attack', system: {} };
+    sheet._itemFromTarget = vi.fn(() => item);
+    await attack.call(sheet, { shiftKey: true }, { dataset: { roll: 'damage' } });
+    expect(foundry.applications.api.DialogV2.wait).not.toHaveBeenCalled();
+    expect(sheet.document.rollAttack).toHaveBeenCalledWith(item, 'damage', {});
   });
 });
 

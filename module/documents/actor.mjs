@@ -15,6 +15,7 @@ import { floorEndBlocked } from '../rules/gm-screen.mjs';
 import { checkTypeLabel, isPassiveCheck, normName } from '../rules/items.mjs';
 import { attackSource, grantedAttack } from '../rules/item-links.mjs';
 import { mobTokenSize } from '../rules/token-size.mjs';
+import { validateCheckOptions } from '../rules/check-options.mjs';
 
 const checkTypeTag = system => checkTypeLabel(system?.checkType, system?.opposedStat, key => game.i18n.localize(key));
 
@@ -291,6 +292,10 @@ export default class DCCActor extends foundry.documents.Actor {
    */
   async castSpell(item, options = {}, attackBonus) {
     if (!this.#owns(item) || (item.type !== 'spell')) return null;
+    if (options.checkOptions) {
+      validateCheckOptions(options.checkOptions);
+      if (isPassiveCheck(item.system)) throw new Error('Roll options require an active spell');
+    }
     const d = item.system?.derived ?? {};
     if (!Number.isFinite(d.skillBonus)) return null;
     if (this.#casting) return null;

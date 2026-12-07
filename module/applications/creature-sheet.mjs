@@ -6,6 +6,8 @@ import { DCC_CHANGE_TYPE } from '../effects/dcc-change.mjs';
 import { crewingOf } from '../rules/crew.mjs';
 import { checkFormula } from '../rules/combat.mjs';
 import { clampSlots, slotClickTarget, slotView } from '../rules/health.mjs';
+import { isPassiveCheck } from '../rules/items.mjs';
+import { chooseRollOptions } from './roll-options.mjs';
 
 /**
  * Creature layer (pc + mob): ability cards, the health bar context, and the
@@ -139,46 +141,54 @@ export default class DCCCreatureSheet extends DCCActorSheetBase {
   /**
    * Ability check: 1d20 + @<abbr> (the stat mod, from DCCActor#getRollData).
    * @this {DCCCreatureSheet}
-   * @param {PointerEvent} _event
+   * @param {PointerEvent} event
    * @param {HTMLElement} target - carries data-stat
    */
-  static async #onRollAbility(_event, target) {
+  static async #onRollAbility(event, target) {
     const key = target.dataset.stat;
     const abbr = ROLL_ABBR[key];
     if (!abbr || !(await this._flushForm())) return;
     if (!Number.isFinite(this.document.system.stats?.[key]?.modifier)) return;
+    const checkOptions = await chooseRollOptions(event, this);
+    if (checkOptions === null) return;
     await postCard(this.document, {
       name: game.i18n.localize(`DCC.Stat.${key}`),
       tag: game.i18n.localize('DCC.Roll.Ability'),
-    }, { roll: `1d20 + @${abbr}` });
+    }, { roll: `1d20 + @${abbr}` }, ...(checkOptions === undefined ? [] : [{ checkOptions }]));
   }
 
   /**
    * Reactive Evade roll: 1d20 plus the derived Evade bonus and modifier dice.
    * @this {DCCCreatureSheet}
    */
-  static async #onRollEvade() {
+  static async #onRollEvade(event) {
     if (!(await this._flushForm())) return;
     const { evade, evadeDice } = this.document.system;
     if (!Number.isFinite(evade)) return;
+    const checkOptions = await chooseRollOptions(event, this);
+    if (checkOptions === null) return;
     await postCard(this.document, {
       name: game.i18n.localize('DCC.Defense.Evade'),
       tag: game.i18n.localize('DCC.Roll.Defense'),
-    }, { roll: `${checkFormula(evade)}${evadeDice ?? ''}` });
+    }, { roll: `${checkFormula(evade)}${evadeDice ?? ''}` }, ...(checkOptions === undefined ? [] : [{ checkOptions }]));
   }
 
   /** Skill check (a spell casts). @this {DCCCreatureSheet} */
-  static async #onRollSkill(_event, target) {
+  static async #onRollSkill(event, target) {
     const item = this._itemFromTarget(target);
     if (!item || !(await this._flushForm())) return;
-    await this.document.rollSkill(item);
+    const checkOptions = isPassiveCheck(item.system) ? undefined : await chooseRollOptions(event, this);
+    if (checkOptions === null) return;
+    await this.document.rollSkill(item, ...(checkOptions === undefined ? [] : [{ checkOptions }]));
   }
 
   /** Cast a spell. @this {DCCCreatureSheet} */
-  static async #onCastSpell(_event, target) {
+  static async #onCastSpell(event, target) {
     const item = this._itemFromTarget(target);
     if (!item || !(await this._flushForm())) return;
-    await this.document.castSpell(item);
+    const checkOptions = isPassiveCheck(item.system) ? undefined : await chooseRollOptions(event, this);
+    if (checkOptions === null) return;
+    await this.document.castSpell(item, ...(checkOptions === undefined ? [] : [{ checkOptions }]));
   }
 
   /** Enable / disable an actor-level buff. @this {DCCCreatureSheet} */

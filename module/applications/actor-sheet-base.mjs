@@ -7,6 +7,9 @@ import { skillPotionBonus, useSkillPotion } from '../rules/skill-potion.mjs';
 import { choosePotionSkill } from './skill-potion.mjs';
 import { ACCESSORY_CHOICES, ARMOR_QUALITIES, ARMOR_RESISTANCES, ARMOR_SKILLS, dropConfigurableGear } from '../rules/configurable-gear.mjs';
 import { syncGearSkills } from '../rules/gear-skills.mjs';
+import { attackSource } from '../rules/item-links.mjs';
+import { isPassiveCheck } from '../rules/items.mjs';
+import { chooseRollOptions } from './roll-options.mjs';
 
 const { HandlebarsApplicationMixin } = foundry.applications.api;
 
@@ -79,6 +82,7 @@ export default class DCCActorSheetBase extends HandlebarsApplicationMixin(foundr
       deleteItem: DCCActorSheetBase.#onDeleteItem,
       rollAttack: DCCActorSheetBase.#onRollAttack,
       useSkillPotion: DCCActorSheetBase.#onUseSkillPotion,
+      toggleRowDetails: DCCActorSheetBase.#onToggleRowDetails,
     },
   };
 
@@ -95,6 +99,7 @@ export default class DCCActorSheetBase extends HandlebarsApplicationMixin(foundr
 
   /** In-flight inline item updates (each settles without rejecting); see _settleInlineEdits. */
   #inlineEdits = new Set();
+  #openRowDetails = new Set();
 
   /**
    * Reject dropped items whose type this actor cannot own, then defer to core
@@ -367,16 +372,35 @@ export default class DCCActorSheetBase extends HandlebarsApplicationMixin(foundr
    */
   async _onRender(context, options) {
     await super._onRender(context, options);
+    for (const button of this.element.querySelectorAll('[data-action="toggleRowDetails"]')) {
+      if (this.#openRowDetails.has(button.dataset.detailsKey)) this.#setRowDetails(button, true);
+    }
     // On a sheet this user can't edit, core just disabled every form control
     // (DocumentSheetV2#_onRender -> _toggleDisabled). Re-enable only the
-    // allow-listed [data-view-only] ones (open an item / effect / crew / vehicle
-    // sheet, crew quick-rolls), never anything that writes (isViewOnlyControl).
+    // allow-listed [data-view-only] ones, never anything that writes
+    // (isViewOnlyControl).
     if (!this.isEditable) enableViewOnlyControls(this.element);
     // .dcc-bio is the rich-field wrapper class from templates/actor/partials/rich-fields.hbs.
     for (const editor of this.element.querySelectorAll('.dcc-bio prose-mirror')) {
       const label = editor.closest('.dcc-bio-f')?.querySelector('.dcc-bio-lab');
       if (label?.id) editor.setAttribute('aria-labelledby', label.id);
     }
+  }
+
+  #setRowDetails(button, open) {
+    const details = button.closest('.dcc-irow').querySelector('.dcc-row-details');
+    details.hidden = !open;
+    button.setAttribute('aria-expanded', String(open));
+    button.querySelector('i')?.classList.toggle('fa-caret-down', open);
+    button.querySelector('i')?.classList.toggle('fa-caret-right', !open);
+  }
+
+  static #onToggleRowDetails(_event, button) {
+    const key = button.dataset.detailsKey;
+    const open = button.getAttribute('aria-expanded') !== 'true';
+    if (open) this.#openRowDetails.add(key);
+    else this.#openRowDetails.delete(key);
+    this.#setRowDetails(button, open);
   }
 
   /**
@@ -547,14 +571,21 @@ export default class DCCActorSheetBase extends HandlebarsApplicationMixin(foundr
    * read before the flush: a re-render replaces the DOM).
    * @this {DCCActorSheetBase}
    */
-  static async #onRollAttack(_event, target) {
+  static async #onRollAttack(event, target) {
     const item = this._itemFromTarget(target);
     if (!item) return;
     const which = target.dataset.roll === 'damage' ? 'damage' : 'toHit';
     const useIndex = target.dataset.skillUseIndex;
     if (!(await this._flushForm())) return;
+    const source = useIndex === undefined ? attackSource(item, this.document.items) : null;
+    const rollable = which === 'toHit' && this.document.type !== 'vehicle'
+      && !(this.document.type === 'mob' && !this.document.system.mobCrawlerAttacks)
+      && !(source?.type === 'spell' && isPassiveCheck(source.system));
+    const checkOptions = rollable ? await chooseRollOptions(event, this) : undefined;
+    if (checkOptions === null) return;
     await this.document.rollAttack(item, which, {
       ...(useIndex === undefined ? {} : { skillUseIndex: Number(useIndex) }),
+      ...(checkOptions === undefined ? {} : { checkOptions }),
     });
   }
 

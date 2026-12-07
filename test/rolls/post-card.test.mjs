@@ -148,4 +148,26 @@ describe('postCard', () => {
     expect(fields).toHaveBeenCalledWith({ check: { total: 2, d20: null }, damage: null });
     expect(out.ctx).toMatchObject({ name: 'Cast', note: 'hit 2', cost: { value: 2 } });
   });
+
+  it('renders the kept d20, modifier breakdown and zero difficulty with a degree', async () => {
+    class FixedRoll extends RecordingRoll {
+      async evaluate(opts) {
+        evaluated.push(opts);
+        this.total = 7;
+        this.dice = [{ faces: 20, results: [{ result: 3, active: false }, { result: 12, active: true }] }];
+        return this;
+      }
+    }
+    foundry.dice.Roll = FixedRoll;
+    const format = vi.spyOn(game.i18n, 'format');
+    const out = await postCard(actor('pc'), { name: 'Check' }, { roll: '1d20 - 3' }, {
+      checkOptions: { mode: 'adv', modifier: -2, difficulty: 0 },
+    });
+    expect(out.check.formula).toBe('2d20kh1 - 3 - 2');
+    expect(out.ctx).toMatchObject({
+      dc: { value: 0 }, result: 'DCC.RollOptions.Degree.success', advantage: 'DCC.RollOptions.adv',
+    });
+    expect(format).toHaveBeenCalledWith('DCC.RollOptions.Breakdown', { die: 12, base: -3, modifier: -2 });
+    format.mockRestore();
+  });
 });

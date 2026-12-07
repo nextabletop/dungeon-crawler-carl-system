@@ -59,7 +59,7 @@ body.theme-dark .dcc-card {
   height: 48px;
   margin: -22px 8px -8px -18px;
   border-radius: 50%;
-  border: 2px solid var(--rt-bar-text);
+  border: none;
   background: radial-gradient(circle at 50% 34%, #9bb0cc 0 36%, #41566f 37% 100%);
   box-shadow: 0 3px 9px rgba(0, 0, 0, 0.6);
   overflow: hidden;
@@ -973,7 +973,8 @@ body.theme-dark .dcc:is(.sheet, .dcc-app):not(.theme-light),
 .dcc.sheet.actor .dcc-ilist--attacks > li { grid-template-columns: minmax(0, 1fr) 32px 32px 44px 128px 44px; }
 .dcc.sheet.actor .dcc-ilist--attacks .dcc-ihead > span:nth-child(2) { text-align: center; }
 .dcc.sheet.actor .dcc-attack-use { background: color-mix(in srgb, var(--d-panel) 75%, transparent); }
-.dcc.sheet.actor .dcc-attack-use .dcc-iname { padding-left: 18px; font-style: italic; }
+.dcc.sheet.actor .dcc-attack-use .dcc-row-name { padding-left: 18px; }
+.dcc.sheet.actor .dcc-attack-use .dcc-iname { font-style: italic; }
 /* Skills and Spells use matching tracks for headers and compact summary rows. */
 .dcc.sheet.actor :is(.dcc-ilist--skills, .dcc-ilist--spells) { overflow-x: auto; }
 .dcc.sheet.actor :is(.dcc-ilist--skills, .dcc-ilist--spells) > li {
@@ -981,24 +982,11 @@ body.theme-dark .dcc:is(.sheet, .dcc-app):not(.theme-light),
   grid-template-columns: minmax(70px, 1fr) 38px 70px 90px 42px 38px 44px;
   grid-template-areas: "name rank stat type roll used ctl";
 }
-.dcc.sheet.actor .dcc-ilist--skills > .dcc-irow:has(.dcc-skill-summary),
-.dcc.sheet.actor .dcc-ilist--spells > .dcc-irow:has(.dcc-skill-summary) {
+.dcc.sheet.actor .dcc-ilist--skills > .dcc-irow:has(> .dcc-row-details:not([hidden])),
+.dcc.sheet.actor .dcc-ilist--spells > .dcc-irow:has(> .dcc-row-details:not([hidden])) {
   grid-template-areas:
     "name    rank    stat    type    roll    used    ctl"
-    "summary summary summary summary summary summary ctl";
-}
-.dcc.sheet.actor .dcc-skill-summary {
-  grid-area: summary;
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  gap: 2px;
-  padding: 1px 3px 2px;
-  font-family: var(--d-cond);
-  font-size: 11px;
-  line-height: 1.25;
-  color: var(--d-ink-dim);
-  text-align: left;
+    "summary summary summary summary summary summary summary";
 }
 .dcc.sheet.actor .dcc-skill-summary-fields {
   display: flex;
@@ -1008,8 +996,55 @@ body.theme-dark .dcc:is(.sheet, .dcc-app):not(.theme-light),
 }
 .dcc.sheet.actor .dcc-skill-summary-field { overflow-wrap: anywhere; }
 .dcc.sheet.actor .dcc-skill-summary-field strong { color: var(--d-ink); }
-.dcc.sheet.actor .dcc-ilist--inventory > li { grid-template-columns: minmax(0, 1fr) 48px 84px 44px 36px 44px; }
-.dcc.sheet.actor .dcc-ilist--buffs > li { grid-template-columns: 24px minmax(0, 1fr) minmax(0, 1.4fr) 44px; }
+.dcc.sheet.actor .dcc-row-name {
+  --dcc-row-caret-width: 12px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.dcc.sheet.actor .dcc-ilist:not(.dcc-ilist--vehicle) .dcc-row-name:not(:has(> .dcc-row-caret))::before {
+  content: "";
+  flex: 0 0 var(--dcc-row-caret-width);
+}
+.dcc.sheet.actor .dcc-row-caret {
+  flex: none;
+  width: var(--dcc-row-caret-width);
+  min-width: var(--dcc-row-caret-width);
+  height: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--d-ink);
+  cursor: pointer;
+}
+.dcc.sheet.actor .dcc-row-caret:focus-visible { outline: 2px solid var(--d-accent); outline-offset: 1px; }
+.dcc.sheet.actor .dcc-row-details:not([hidden]) {
+  grid-column: 1 / -1;
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+  padding: 1px 3px 2px;
+  font-family: var(--d-cond);
+  font-size: 11px;
+  line-height: 1.25;
+  color: var(--d-ink-dim);
+  overflow-wrap: anywhere;
+}
+.dcc.sheet.actor :is(.dcc-ilist--skills, .dcc-ilist--spells) > .dcc-irow > .dcc-row-details:not([hidden]) { grid-area: summary; }
+.dcc.sheet.actor .dcc-ilist--inventory > li { grid-template-columns: minmax(0, 1fr) 48px 84px 44px 36px 64px; }
+.dcc.sheet.actor .dcc-ilist--buffs > li { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) 64px; }
+.dcc.sheet.actor .dcc-ilist--buffs :is(.dcc-icontrols, .dcc-buff-active-heading) {
+  display: grid;
+  grid-template-columns: repeat(3, 20px);
+  justify-content: end;
+  align-items: center;
+  gap: 2px;
+}
+.dcc.sheet.actor .dcc-buff-active-heading > span { width: max-content; justify-self: center; }
 .dcc:is(.sheet.actor, .sheet.item, .sheet.effect, .dcc-app) .dcc-ilist > .dcc-iempty {
   display: block;
   padding: 6px 4px;
@@ -1116,7 +1151,7 @@ body.theme-dark .dcc:is(.sheet, .dcc-app):not(.theme-light),
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.dcc:is(.sheet.actor, .sheet.item, .sheet.effect, .dcc-app) .dcc-icontrols { display: flex; justify-content: flex-end; gap: 2px; }
+.dcc:is(.sheet.actor, .sheet.item, .sheet.effect, .dcc-app) .dcc-icontrols { display: flex; align-items: center; justify-content: flex-end; gap: 2px; }
 .dcc:is(.sheet.actor, .sheet.item, .sheet.effect, .dcc-app) .dcc-irow button.icon,
 .dcc:is(.sheet.actor, .sheet.item, .sheet.effect, .dcc-app) .dcc-irow button.icon:hover,
 .dcc.sheet.actor .dcc-edit-toggle {
@@ -1551,7 +1586,7 @@ body.theme-dark .dcc:is(.sheet, .dcc-app):not(.theme-light),
 .dcc.sheet.actor .dcc-mob-attack-main {
   grid-area: main;
   display: grid;
-  grid-template-columns: 20px auto auto minmax(0, 1fr);
+  grid-template-columns: auto auto minmax(0, 1fr);
   align-items: center;
   gap: 6px;
   min-width: 0;
@@ -1565,8 +1600,8 @@ body.theme-dark .dcc:is(.sheet, .dcc-app):not(.theme-light),
   background: var(--d-art-bg);
 }
 .dcc.sheet.actor .dcc-mob-attack-name {
-  display: block;
-  max-width: 220px;
+  display: flex;
+  max-width: 246px;
   overflow: hidden;
 }
 .dcc.sheet.actor .dcc-mob-attack-to-hit,
@@ -1605,7 +1640,7 @@ body.theme-dark .dcc:is(.sheet, .dcc-app):not(.theme-light),
 }
 .dcc.sheet.actor .dcc-mob-attack-edit { grid-area: edit; }
 .dcc.sheet.actor .dcc-mob-attack-delete { grid-area: delete; }
-.dcc.sheet.actor :is(.dcc-attack-notes, .dcc-inventory-notes, .dcc-buff-notes) {
+.dcc.sheet.actor :is(.dcc-skill-notes, .dcc-attack-notes, .dcc-inventory-notes, .dcc-buff-notes) {
   grid-area: notes;
   min-width: 0;
   padding: 1px 3px 2px;
@@ -1616,18 +1651,6 @@ body.theme-dark .dcc:is(.sheet, .dcc-app):not(.theme-light),
   overflow-wrap: anywhere;
   white-space: pre-line;
 }
-.dcc.sheet.actor .dcc-ilist--buffs > .dcc-irow > .dcc-buff-notes {
-  grid-area: auto;
-  grid-column: 1 / -1;
-}
-.dcc.sheet.actor .dcc-ilist--attacks > .dcc-attack-row > .dcc-attack-notes {
-  grid-area: auto;
-  grid-column: 1 / -1;
-}
-.dcc.sheet.actor .dcc-ilist--attacks > .dcc-irow > .dcc-attack-range {
-  grid-area: auto;
-  grid-column: 1 / -1;
-}
 .dcc.sheet.actor .dcc-ilist--attacks > .dcc-irow > .dcc-attack-effect {
   grid-column: 1 / -1;
   display: flex;
@@ -1635,20 +1658,17 @@ body.theme-dark .dcc:is(.sheet, .dcc-app):not(.theme-light),
   gap: 8px;
 }
 .dcc.sheet.actor .dcc-attack-effect select { max-width: 220px; }
-.dcc.sheet.actor .dcc-ilist--inventory > .dcc-inventory-row > .dcc-inventory-notes {
-  grid-column: 1 / -1;
-}
-.dcc.sheet.actor .dcc-ilist--inventory.dcc-ilist--lean > li { grid-template-columns: minmax(0, 1fr) 48px 44px 44px; }
+.dcc.sheet.actor .dcc-ilist--inventory.dcc-ilist--lean > li { grid-template-columns: minmax(0, 1fr) 48px 44px 64px; }
 .dcc.sheet.actor :is(.dcc-ilist--skills, .dcc-ilist--spells).dcc-ilist--lean > li {
   min-width: 352px;
   grid-template-columns: minmax(70px, 1fr) 38px 90px 42px 38px 44px;
   grid-template-areas: "name rank type roll mods ctl";
 }
-.dcc.sheet.actor .dcc-ilist--skills.dcc-ilist--lean > .dcc-irow:has(.dcc-skill-summary),
-.dcc.sheet.actor .dcc-ilist--spells.dcc-ilist--lean > .dcc-irow:has(.dcc-skill-summary) {
+.dcc.sheet.actor .dcc-ilist--skills.dcc-ilist--lean > .dcc-irow:has(> .dcc-row-details:not([hidden])),
+.dcc.sheet.actor .dcc-ilist--spells.dcc-ilist--lean > .dcc-irow:has(> .dcc-row-details:not([hidden])) {
   grid-template-areas:
     "name    rank    type    roll    mods    ctl"
-    "summary summary summary summary summary ctl";
+    "summary summary summary summary summary summary";
 }
 .dcc.sheet.actor .dcc-ilist--lean .dcc-ihead > span:nth-child(2) { text-align: center; }
 /* Static To-Hit target (no roll): crawlers roll against it. */
@@ -1735,7 +1755,7 @@ body.theme-dark .dcc:is(.sheet, .dcc-app):not(.theme-light),
 
 /* Named grid areas keep headers and rows aligned. Vehicle weapon rows wrap at
    narrow widths; compact Skill and Spell rows scroll horizontally instead. */
-.dcc.sheet.actor :is(.dcc-ilist--skills, .dcc-ilist--spells, .dcc-ilist--vehicle) > li > :is(.dcc-iname, .dcc-c-name) { grid-area: name; }
+.dcc.sheet.actor :is(.dcc-ilist--skills, .dcc-ilist--spells, .dcc-ilist--vehicle) > li > :is(.dcc-row-name, .dcc-iname, .dcc-c-name) { grid-area: name; }
 .dcc.sheet.actor :is(.dcc-ilist--skills, .dcc-ilist--spells, .dcc-ilist--vehicle) > li > :is(.dcc-icontrols, .dcc-c-ctl) { grid-area: ctl; }
 .dcc.sheet.actor :is(.dcc-ilist--skills, .dcc-ilist--spells, .dcc-ilist--vehicle) > li > .dcc-c-stat { grid-area: stat; }
 .dcc.sheet.actor :is(.dcc-ilist--skills, .dcc-ilist--spells, .dcc-ilist--vehicle) > li > .dcc-c-rank { grid-area: rank; }
@@ -1953,6 +1973,8 @@ body.theme-dark .dcc:is(.sheet, .dcc-app):not(.theme-light),
   text-transform: uppercase;
   color: var(--d-ink-dim);
 }
+.dcc.dcc-app .dcc-achievement-field { display: flex; flex-direction: column; align-items: stretch; gap: 3px; }
+.dcc.dcc-app .dcc-achievement-field > label { flex: none; line-height: 1.2; }
 .dcc:is(.sheet.item, .sheet.effect, .dcc-app) :is(input:is([type="text"], [type="number"], :not([type])), select, textarea) {
   border: 1px solid var(--d-line);
   border-radius: 3px;

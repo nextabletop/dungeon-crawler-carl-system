@@ -69,6 +69,7 @@ export const cardContext = (fields = {}, results = {}) => {
   if (present(fields.advantage)) ctx.advantage = safe(fields.advantage);
   if (present(fields.dc)) ctx.dc = { value: safe(fields.dc) };
   if (present(fields.result)) ctx.result = safe(fields.result);
+  if (present(fields.breakdown)) ctx.breakdown = safe(fields.breakdown);
   if (present(fields.penalty)) ctx.penalty = safe(fields.penalty);
   if (present(fields.note)) ctx.note = safe(fields.note);
   if (present(fields.notes)) ctx.notes = safe(fields.notes);
