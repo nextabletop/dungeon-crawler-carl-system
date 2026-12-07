@@ -64,6 +64,9 @@
     </span>
     {{/if}}
     {{#if notes}}<span class="dcc-skill-notes">{{notes}}</span>{{/if}}
+    {{#each unlockedUpgrades}}
+    <span class="dcc-skill-notes"><strong>{{localize "DCC.Items.Rank"}} {{rank}}:</strong> {{description}}</span>
+    {{/each}}
     {{/if}}
     {{#if attackNotes}}
     {{#if range}}<span class="dcc-skill-summary-field"><strong>{{localize "DCC.Items.Range"}}:</strong> {{range}}</span>{{/if}}

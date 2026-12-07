@@ -3,8 +3,10 @@ import { itemModels } from '../data/item/_module.mjs';
 import { DCC_CHANGE_TYPE, describeChange } from '../effects/dcc-change.mjs';
 import { enableViewOnlyControls, isBlankHTML } from './sheet-rows.mjs';
 import { attackSource, effectiveAttackRank, itemLinkState } from '../rules/item-links.mjs';
-import { legacyUpgradeConversion, needsOriginalUpgradeText } from '../rules/upgrade-tiers.mjs';
+import { legacyUpgradeConversion, needsOriginalUpgradeText, upgradeTierRows } from '../rules/upgrade-tiers.mjs';
 import { HTML_TEXT_MAX } from '../rules/card.mjs';
+
+export { upgradeTierRows } from '../rules/upgrade-tiers.mjs';
 
 const { HandlebarsApplicationMixin } = foundry.applications.api;
 
@@ -24,15 +26,6 @@ const OPTION_KEYS = Object.freeze({
   slot: ITEM_SLOTS.map(v => ({ value: v, label: `DCC.Slot.${v}` })),
   gunnerSlot: ['', ...GUNNER_SLOTS].map(v => ({ value: v, label: `DCC.Vehicle.GunnerSlot.${v || 'none'}` })),
 });
-
-export const upgradeTierRows = system => {
-  const source = system._source ?? system;
-  const rank = Number.isFinite(system.derived?.rankEffective) ? system.derived.rankEffective : source.rank;
-  const tiers = legacyUpgradeConversion(system)?.tiers ?? source.upgradeTiers ?? [];
-  return tiers.map((tier, index) => ({
-    ...tier, rankDamageDice: tier.rankDamageDice ?? 0, index, unlocked: rank >= tier.rank,
-  }));
-};
 
 export function refreshUpgradeTierStatuses(actor) {
   for (const app of foundry.applications.instances.values()) {

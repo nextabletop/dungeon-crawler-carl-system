@@ -1,5 +1,15 @@
 import { HTML_TEXT_MAX, htmlToText } from './card.mjs';
 
+/** Prepare tiers using the same effective Rank and legacy conversion on every sheet. */
+export const upgradeTierRows = system => {
+  const source = system._source ?? system;
+  const rank = Number.isFinite(system.derived?.rankEffective) ? system.derived.rankEffective : source.rank;
+  const tiers = legacyUpgradeConversion(system)?.tiers ?? source.upgradeTiers ?? [];
+  return tiers.map((tier, index) => ({
+    ...tier, rankDamageDice: tier.rankDamageDice ?? 0, index, unlocked: rank >= tier.rank,
+  }));
+};
+
 /**
  * Convert legacy upgrade text without overwriting authored tiers. The original
  * HTML remains stored on the item, including formatting the text fields cannot represent.

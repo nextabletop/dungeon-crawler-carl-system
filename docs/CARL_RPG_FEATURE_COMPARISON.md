@@ -43,19 +43,29 @@ Reference: [combat phases](https://github.com/SobranDM/carl-rpg/blob/45e9063d6dd
 
 | Feature | Target status and work needed |
 | --- | --- |
-| Basic rolls and cards | **Partial:** target rolls Skills, Spells, Attacks, damage and Evade and posts cards; reference additionally offers contextual roll dialogs and outcome resolution. Preserve separate attack and damage roll options. |
-| Difficulty and opposed checks | **Partial:** target carries check type/opposed Stat and computes basic bonuses; add selecting an opponent or numeric difficulty, calculated difficulty, situational modifiers and success/failure degrees. |
+| Basic rolls and cards | **Partial:** normal clicks make quick rolls; Shift-click offers Advantage/Disadvantage, a situational modifier and optional Difficulty for supported checks. Enhanced cards show a breakdown and, with Difficulty, a success degree. Preserve separate attack and damage rolls and safe cancellation before spell costs. |
+| Difficulty and opposed checks | **Partial:** checks support manually entered Difficulty and success degrees; selecting opponents and calculating opposed Difficulty remain to do. Manual Difficulty results currently appear immediately, before the planned GM reveal. |
 | Targeted attacks | **Missing:** snapshot selected targets and resolve per-target difficulty, outcomes, area/splash cases and chat-card actions. Target's Attack Items and separate to-hit/damage rolls are not a target-resolution workflow. |
 | Evade and reactions | **Partial:** target derives and rolls Evade and supports static Mob targets; add one reaction resolving the relevant incoming attacks, plus per-target Evade outcomes and related action costs. |
 | Damage and healing | **Partial:** target already applies a single numeric hit through DR into whole health slots and can heal slots. Add targetable chat-card application, typed damage, resistance, vulnerability, immunity and shield pools; verify mixed-type ordering and prevent duplicate applications. |
 | Combat phases and actions | **Missing:** optional PvE Declaration, Reaction, Resolution, Crawler Actions and cleanup, plus surprise, action tracking and an appropriate PvP/core-turn fallback. The target has no custom phase tracker. |
 | Combat interactions | **Missing:** Intervene, Shield Block, Taunt and redirect/catch interactions, including action costs and revision/undo of results. Validate permissions and multiple players interacting with the same card. |
-| AI Favor and success degrees | **Partial:** target tracks AI Favor and displays roll data; reference supports rerolls, revising cards and success degrees per target. Add the rules-specific reroll and result lifecycle. |
+| AI Favor and success degrees | **Partial:** target tracks AI Favor and reports degrees for manually entered Difficulty; AI Favor rerolls, GM-controlled reveal and per-target results remain to do. |
 | Debuffs and conditions | **Partial:** target has generic Active Effects and modifier changes, but no equivalent condition lifecycle was found. Add specific penalties, stacking, expiration, cures and on-hit application while retaining generic effects. |
 | Injuries and combat end | **Missing:** reference tracks qualifying failed Evades and applies injuries after combat, including escalation and rest-based removal. Keep final reroll/undo results authoritative. [Reference injuries](https://github.com/SobranDM/carl-rpg/blob/45e9063d6dd2c1ccda6981f7049201f4defa60d3/module/helpers/combat-injuries.mjs) |
 | Timing and cooldowns | **Partial:** target stores some cooldown/duration text; reference tracks timed/round/scene/floor durations and notifies owners. Model time, round end, out-of-combat expiry and scene/floor resets. [Reference expiry](https://github.com/SobranDM/carl-rpg/blob/45e9063d6dd2c1ccda6981f7049201f4defa60d3/module/helpers/expiry.mjs) |
 | Mob attack behavior | **Partial:** target has static Mob targets, Mob Attacks and a separate Crawler-Mob mode; reference adds declaration, on-hit debuffs and situational target effects. Preserve both target Mob modes. |
 | Size and armor piercing | **Missing:** add situational size effects and armor-piercing/anti-piercing to contextual rolls and damage; confirm ambiguous multi-target and range rulings against the official rules. |
+
+### Roll enhancement To Do
+
+The quick-roll and Shift-click options are in place. The remaining work is:
+
+- [ ] **Result lifecycle and AI Favor:** Let the GM explicitly reveal outcomes after the reroll opportunity, including for manually entered Difficulty (currently revealed immediately). Permit an eligible Crawler to spend AI Favor to reroll once per Check before the GM announces the result; a natural 1 cannot be rerolled. Recalculate outcomes from the final roll and prevent repeated spending or rerolls.
+- [ ] **Targeting:** Use selected Foundry targets, snapshot the relevant tokens, calculate the appropriate opposed or attack Difficulty, and show results per target. Publicly show outcomes when revealed, but keep hidden target difficulties and other hidden data GM-only.
+- [ ] **Evade and area attacks:** Add responses to incoming attacks and resolve each affected target. Support area and splash damage, successful Evade reductions, rounding and GM adjudication of missed area attacks according to the Core Rulebook.
+- [ ] **Damage application:** Provide GM-only per-target application, respecting typed damage, defenses and the existing Health Bar rules. Prevent duplicate applications and handle simultaneous actions safely.
+- [ ] **Validate multiplayer workflows:** Test GM/player permissions, private and blind rolls, hidden targets, linked and unlinked tokens, disconnects, simultaneous actions and repeated clicks. Preserve ordinary Mob static targets, Crawler-Mob rolls, vehicle/crew workflows, separate To-Hit and Damage actions, and spell mana/cancellation behavior.
 
 ## GM tools, time and downtime
 

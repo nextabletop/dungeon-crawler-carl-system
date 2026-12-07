@@ -11,6 +11,7 @@ import { crewRoleChoices, crewRoleKey } from '../rules/crew.mjs';
 import { htmlToText } from '../rules/card.mjs';
 import { attackPrimarySkill, attackSource, damageEffectMatches } from '../rules/item-links.mjs';
 import { checkTypeOf } from '../rules/items.mjs';
+import { upgradeTierRows } from '../rules/upgrade-tiers.mjs';
 
 /**
  * The value an inline item control on the actor sheet writes: a checkbox's
@@ -172,8 +173,11 @@ const skillRow = (item, stats) => {
   row.summary = summary
     .filter(([, value]) => value !== undefined && value !== null && String(value).trim() !== '')
     .map(([label, value]) => ({ label, value }));
+  row.unlockedUpgrades = upgradeTierRows(item.system)
+    .filter(tier => tier.unlocked && tier.description?.trim())
+    .map(tier => ({ rank: tier.rank, description: tier.description.trim() }));
   row.hasSummary = row.summary.length > 0;
-  row.hasDetails = row.hasSummary || Boolean(row.notes);
+  row.hasDetails = row.hasSummary || Boolean(row.notes) || row.unlockedUpgrades.length > 0;
   return row;
 };
 

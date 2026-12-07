@@ -969,6 +969,39 @@ describe('sheetItemLists', () => {
     expect(skills[1]).toMatchObject({ summary: [], hasDetails: true, notes: 'First\nsecond' });
     expect(spells[0]).toMatchObject({ summary: [], hasSummary: false, hasDetails: false });
   });
+  it('shows only described upgrades unlocked by effective Rank, even without other details', () => {
+    const source = {
+      rank: 4, upgradesConverted: true, upgradeTiers: [
+        { rank: 5, description: 'First benefit.\nSecond line.' },
+        { rank: 10, description: 'Later benefit.' },
+        { rank: 1, description: '  ' },
+      ],
+    };
+    const raised = it_('raised', 'skill', 'Raised', 0, source, { rankEffective: 5 });
+    const lowered = it_('lowered', 'skill', 'Lowered', 1, { ...source, rank: 10 }, { rankEffective: 4 });
+    const spell = it_('spell', 'spell', 'Spell', 0, { ...source, rank: 10 });
+    const { skills, spells } = sheetItemLists({ skill: [raised, lowered], spell: [spell] });
+    expect(skills[0]).toMatchObject({
+      hasDetails: true, unlockedUpgrades: [{ rank: 5, description: 'First benefit.\nSecond line.' }],
+    });
+    expect(skills[1]).toMatchObject({ hasDetails: false, unlockedUpgrades: [] });
+    expect(spells[0].unlockedUpgrades).toEqual([
+      { rank: 5, description: 'First benefit.\nSecond line.' },
+      { rank: 10, description: 'Later benefit.' },
+    ]);
+    expect(source.upgradeTiers[0].description).toBe('First benefit.\nSecond line.');
+  });
+  it('shows legacy Rank descriptions without changing existing items', () => {
+    const source = {
+      rank: 5, upgrades: '<p><strong>Rank 5:</strong> Critical Fail occurs on a Natural 3 or less.</p>',
+      upgradeTiers: [], upgradesConverted: false,
+    };
+    const { skills } = sheetItemLists({ skill: [it_('s', 'skill', 'Goblin Explosives', 0, source)] });
+    expect(skills[0].unlockedUpgrades).toEqual([
+      { rank: 5, description: 'Critical Fail occurs on a Natural 3 or less.' },
+    ]);
+    expect(source).toMatchObject({ upgradesConverted: false, upgradeTiers: [] });
+  });
   it('empty input -> empty lists', () => {
     expect(sheetItemLists()).toEqual({ attacks: [], skills: [], spells: [] });
   });
@@ -1075,6 +1108,7 @@ describe('skill and spell authored metadata templates', () => {
     expect(list).toContain('skillDetails=true');
     expect(row).toContain('{{#each summary}}');
     expect(row).toContain('class="dcc-skill-notes">{{notes}}');
+    expect(row).toMatch(/{{#if notes}}<span class="dcc-skill-notes">{{notes}}<\/span>{{\/if}}\s*{{#each unlockedUpgrades}}[\s\S]*?{{localize "DCC.Items.Rank"}} {{rank}}:[\s\S]*?{{description}}/);
     expect(description).toContain('{{descriptionLabel}}');
     expect(upgrades).toContain('system.upgradeTiers.{{index}}.description');
     expect(list).not.toContain('upgrades');
