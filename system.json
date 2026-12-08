@@ -2,7 +2,7 @@
   "id": "dungeon-crawler-carl",
   "title": "Dungeon Crawler Carl",
   "description": "Dungeon Crawler Carl Roleplaying Game system.",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "download": "https://github.com/nextabletop/dungeon-crawler-carl-system/releases/latest/download/dungeon-crawler-carl-system.zip",
   "compatibility": { "minimum": "14", "verified": "14" },
   "authors": [{ "name": "Renegade Game Studios" }],
@@ -32,7 +32,8 @@
       "gear": { "htmlFields": ["description"] },
       "attack": { "htmlFields": ["description"] },
       "race": { "htmlFields": ["description", "effectDescription"] },
-      "class": { "htmlFields": ["description", "effectDescription"] }
+      "class": { "htmlFields": ["description", "effectDescription"] },
+      "achievement": { "htmlFields": ["description", "reward"] }
     }
   },
   "grid": { "type": 1, "distance": 5, "units": "ft", "diagonals": 0 },

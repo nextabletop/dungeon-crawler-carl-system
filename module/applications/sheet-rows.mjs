@@ -2,7 +2,7 @@
 // inline item-edit plumbing. PURE (no Foundry globals) so they are unit-tested
 // directly; the sheets call them from _prepareContext / _onChangeForm.
 
-import { SYSTEM_ID, STATS, GEAR_SLOTS, HOTLIST_CAP, ACCESSORY_CAP, DEFAULT_ITEM_ICONS } from '../config.mjs';
+import { SYSTEM_ID, STATS, GEAR_SLOTS, ITEM_SLOTS, HOTLIST_CAP, ACCESSORY_CAP, DEFAULT_ITEM_ICONS } from '../config.mjs';
 import { buildGear, buildAccessories } from '../rules/inventory.mjs';
 import { describeChange } from '../effects/dcc-change.mjs';
 import { levelUpBlocker } from '../rules/advancement.mjs';
@@ -291,7 +291,6 @@ const inventoryRow = (item, occupants) => {
     isSkillPotion: item.type === 'gear' && item.flags?.['dungeon-crawler-carl']?.skillPotion?.rankBonus != null,
     quantity: src.quantity,
     slot: src.slot,
-    active: src.active,
     onHotlist: src.onHotlist,
     notes,
     hasDetails: Boolean(notes),
@@ -313,6 +312,7 @@ export const inventoryView = ({ gear = [], weapon = [] } = {}) => {
   const items = [...[...gear].sort(bySort), ...[...weapon].sort(bySort)];
   const occupants = buildGear(items);
   return {
+    slotOptions: Object.fromEntries(ITEM_SLOTS.map(slot => [slot, `DCC.Slot.${slot}`])),
     inventory: items.map(item => inventoryRow(item, occupants)),
     gearSlots: GEAR_SLOTS.map(slot => ({ slot, label: `DCC.Slot.${slot}`, item: occupants[slot] })),
     accessories: buildAccessories(items, ACCESSORY_CAP),

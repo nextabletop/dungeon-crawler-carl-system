@@ -4,6 +4,7 @@ export const DEFAULT_ITEM_ICONS = Object.freeze({
   skill: 'icons/svg/book.svg',
   spell: 'icons/svg/daze.svg',
   gear: 'icons/svg/chest.svg',
+  achievement: 'icons/sundries/flags/banner-yellow.webp',
 });
 export const STATS = ['strength', 'intelligence', 'constitution', 'dexterity', 'charisma'];
 /** Roll-data short keys for stat mods (@str .. @cha); see CreatureModel#rollShortcuts. */

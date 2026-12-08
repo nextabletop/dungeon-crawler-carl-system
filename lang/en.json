@@ -13,7 +13,8 @@
       "gear": "Gear",
       "attack": "Attack",
       "race": "Race",
-      "class": "Class"
+      "class": "Class",
+      "achievement": "Achievement"
     }
   },
   "DCC": {
@@ -142,6 +143,17 @@
         "upgrades": {
           "label": "Upgrades"
         },
+        "reward": {
+          "label": "Reward"
+        },
+        "claimed": {
+          "label": "Rewards Claimed",
+          "hint": "Rewards were already added to the Crawler. Clear this to allow claiming again."
+        },
+        "source": {
+          "label": "Source",
+          "placeholder": "e.g. Appendix 3 Achievements"
+        },
         "onHotlist": {
           "label": "On Hotlist"
         },
@@ -190,13 +202,9 @@
         "slot": {
           "label": "Slot"
         },
-        "active": {
-          "label": "Active",
-          "hint": "Its modifiers apply even in the pack (worn items are always active)."
-        },
         "accessory": {
           "label": "Accessory",
-          "hint": "Listed under Accessories while active."
+          "hint": "Listed under Accessories while worn."
         },
         "gunnerSlot": {
           "label": "Gunner Slot",
@@ -312,6 +320,18 @@
       "AddUpgradeTier": "Add Rank Upgrade",
       "DeleteUpgradeTier": "Delete Rank Upgrade",
       "NotesEffects": "Notes & Effects",
+      "Rewards": "Rewards",
+      "AddContent": "Add Content",
+      "DeleteContent": "Delete Content",
+      "ContentName": "Item name",
+      "UnlinkContent": "Unlink Item",
+      "DropContent": "Optional: drop an Item here to link it. Unlinked names create Gear Items when claimed.",
+      "NoContents": "No reward contents added.",
+      "InvalidContent": "Only Items other than Achievements, Races and Classes can be linked as rewards.",
+      "ClaimRewards": "Claim Rewards",
+      "RewardsClaimed": "Claimed",
+      "RewardsClaimedNotice": "Added {count} reward Item(s) to {name}.",
+      "MissingContents": "Missing reward content: {ids}",
       "Flags": "Flags"
     },
     "Drop": {
@@ -403,13 +423,9 @@
     },
     "Achievement": {
       "Add": "Add Achievement",
-      "Save": "Save",
       "Edit": "Edit Achievement",
       "Delete": "Delete Achievement",
-      "ConfirmDelete": "Delete the achievement “{name}”?",
-      "Empty": "No achievements yet.",
-      "Missing": "This achievement no longer exists.",
-      "NameRequired": "Enter a name for the achievement."
+      "Empty": "No achievements yet."
     },
     "Header": {
       "Type": "Type",
@@ -834,15 +850,14 @@
       "Accessories": "Accessories",
       "AccessoryCount": "{n}/{cap}",
       "DollSlot": "{slot}: {name}",
-      "SlotConflict": "Another item fills this slot on the paper doll; this one still counts as worn (active)",
-      "NoAccessories": "No accessories. Tick Accessory on an active item.",
+      "SlotConflict": "Another item fills this slot on the paper doll",
+      "NoAccessories": "No accessories. Tick Accessory on a worn item.",
       "NoItems": "No gear or weapons.",
       "Quantity": "Qty",
       "Slot": "Slot",
       "Active": "Active",
-      "ActiveTooltip": "Active: this item's effects apply even in the pack (worn items are always active)",
       "Accessory": "Acc",
-      "AccessoryTooltip": "Accessory: listed under Accessories while the item is active"
+      "AccessoryTooltip": "Accessory: listed under Accessories while the item is worn"
     },
     "Hotlist": {
       "Label": "Hotlist",

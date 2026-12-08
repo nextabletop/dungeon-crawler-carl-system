@@ -1035,7 +1035,7 @@ body.theme-dark .dcc:is(.sheet, .dcc-app):not(.theme-light),
   overflow-wrap: anywhere;
 }
 .dcc.sheet.actor :is(.dcc-ilist--skills, .dcc-ilist--spells) > .dcc-irow > .dcc-row-details:not([hidden]) { grid-area: summary; }
-.dcc.sheet.actor .dcc-ilist--inventory > li { grid-template-columns: minmax(0, 1fr) 48px 84px 44px 36px 64px; }
+.dcc.sheet.actor .dcc-ilist--inventory > li { grid-template-columns: minmax(0, 1fr) 20px 48px 84px 36px 42px; }
 .dcc.sheet.actor .dcc-ilist--buffs > li { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) 64px; }
 .dcc.sheet.actor .dcc-ilist--buffs :is(.dcc-icontrols, .dcc-buff-active-heading) {
   display: grid;
@@ -1193,7 +1193,7 @@ body.theme-dark .dcc:is(.sheet, .dcc-app):not(.theme-light),
 
 /* Inventory tab: paper doll (gear slots) | accessories, then the item list.
    Loose port of character-sheet/source/sections/_inventory.pug (+scss). */
-.dcc.sheet.actor .dcc-ilist--inventory .dcc-ihead > span:nth-child(2) { text-align: center; }
+.dcc.sheet.actor .dcc-ilist--inventory .dcc-ihead > span:nth-child(3) { text-align: center; }
 .dcc.sheet.actor select.dcc-iselect--worn { border-color: var(--d-accent); font-weight: 700; }
 .dcc.sheet.actor select.dcc-iselect--conflict { border-style: dashed; color: var(--d-ink-dim); }
 .dcc.sheet.actor .dcc-invtop { display: grid; grid-template-columns: 3fr 2fr; gap: 8px; }
@@ -1279,8 +1279,43 @@ body.theme-dark .dcc:is(.sheet, .dcc-app):not(.theme-light),
 .dcc.sheet.actor.pc .dcc-achievements { list-style: none; margin: 0; padding: 0; }
 .dcc.sheet.actor.pc .dcc-achievement { grid-template-columns: minmax(0, 1fr) auto; align-items: start; }
 .dcc.sheet.actor.pc .dcc-achievement summary { cursor: pointer; font-weight: 700; overflow-wrap: anywhere; }
-.dcc.sheet.actor.pc .dcc-achievement-notes { margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.dcc.sheet.actor.pc .dcc-achievement summary img {
+  display: inline-block;
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+  vertical-align: middle;
+  margin-right: 4px;
+}
+.dcc.sheet.actor.pc .dcc-achievement-notes { margin: 4px 0 0; overflow-wrap: anywhere; }
 .dcc.sheet.actor.pc .dcc-achievement-notes:empty { display: none; }
+.dcc.sheet.actor.pc .dcc-achievement-reward { margin: 4px 0 0; overflow-wrap: anywhere; }
+
+/* Achievement Rewards (item sheet): content-link rows and their drop targets. */
+.dcc.sheet.item .dcc-reward-inventory { display: grid; gap: 8px; }
+.dcc.sheet.item .dcc-reward-contents { display: grid; gap: 3px; list-style: none; margin: 4px 0 0; padding: 0; }
+.dcc.sheet.item .dcc-reward-content {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 4px;
+  border: 1px dashed var(--d-line);
+  border-radius: 3px;
+}
+.dcc.sheet.item .dcc-reward-details { display: grid; flex: 1 1 auto; gap: 3px; min-width: 0; }
+.dcc.sheet.item .dcc-reward-content .dcc-reward-link { overflow-wrap: anywhere; }
+.dcc.sheet.item .dcc-reward-content .dcc-reward-drop {
+  font-size: 11px;
+  color: var(--d-ink-faint);
+}
+.dcc.sheet.item .dcc-reward-actions { display: flex; align-items: center; gap: 6px; }
+.dcc:is(.sheet.actor, .sheet.item) .dcc-reward-claimed {
+  font-family: var(--d-cond);
+  font-size: 11px;
+  text-transform: uppercase;
+  color: var(--d-ink-faint);
+  margin-left: 4px;
+}
 
 /* Hotlist strip (sheet bottom, every tab). */
 .dcc.sheet.actor .dcc-hot-bar { position: relative; }
@@ -1658,7 +1693,7 @@ body.theme-dark .dcc:is(.sheet, .dcc-app):not(.theme-light),
   gap: 8px;
 }
 .dcc.sheet.actor .dcc-attack-effect select { max-width: 220px; }
-.dcc.sheet.actor .dcc-ilist--inventory.dcc-ilist--lean > li { grid-template-columns: minmax(0, 1fr) 48px 44px 64px; }
+.dcc.sheet.actor .dcc-ilist--inventory.dcc-ilist--lean > li { grid-template-columns: minmax(0, 1fr) 20px 48px 84px 42px; }
 .dcc.sheet.actor :is(.dcc-ilist--skills, .dcc-ilist--spells).dcc-ilist--lean > li {
   min-width: 352px;
   grid-template-columns: minmax(70px, 1fr) 38px 90px 42px 38px 44px;
@@ -1973,8 +2008,7 @@ body.theme-dark .dcc:is(.sheet, .dcc-app):not(.theme-light),
   text-transform: uppercase;
   color: var(--d-ink-dim);
 }
-.dcc.dcc-app .dcc-achievement-field { display: flex; flex-direction: column; align-items: stretch; gap: 3px; }
-.dcc.dcc-app .dcc-achievement-field > label { flex: none; line-height: 1.2; }
+
 .dcc:is(.sheet.item, .sheet.effect, .dcc-app) :is(input:is([type="text"], [type="number"], :not([type])), select, textarea) {
   border: 1px solid var(--d-line);
   border-radius: 3px;

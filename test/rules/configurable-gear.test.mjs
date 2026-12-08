@@ -70,8 +70,9 @@ describe('configurable starting Gear', () => {
     );
     const gear = await dropConfigurableGear(actor, template('armor'), options({ slot: 'head' }));
     expect(gear.system.slot).toBe('head');
-    expect(actor.items.get('old').system).toMatchObject({ slot: 'pack', active: false });
-    expect(actor.items.get('other').system).toMatchObject({ slot: 'pack', active: false });
+    expect(gear.system).not.toHaveProperty('active');
+    expect(actor.items.get('old').system.slot).toBe('pack');
+    expect(actor.items.get('other').system.slot).toBe('pack');
     expect(isItemActive(gear)).toBe(true);
     expect(isItemActive(actor.items.get('old'))).toBe(false);
   });
@@ -116,7 +117,6 @@ describe('configurable starting Gear', () => {
     actor.updateEmbeddedDocuments.mockImplementationOnce(async (_type, updates) => {
       const old = actor.items.get(updates[0]._id);
       old.system.slot = 'pack';
-      old.system.active = false;
       return [old];
     });
     await expect(dropConfigurableGear(actor, template('accessory'),

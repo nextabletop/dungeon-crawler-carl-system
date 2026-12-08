@@ -115,6 +115,9 @@ describe('temporary Skills from gear', () => {
     expect(actor.items.has(skill.id)).toBe(false);
     gear.system.active = true;
     await syncGearSkills(actor, new Map());
+    expect(actor.items.has(skill.id)).toBe(false);
+    gear.system.slot = 'hands';
+    await syncGearSkills(actor, new Map());
     expect(actor.items.get(skill.id).system.stat).toBe('strength');
     expect(actor.items.get(skill.id).system.rank).toBe(0);
   });
@@ -322,16 +325,16 @@ describe('temporary Skills from gear', () => {
     expect(gear.effects[0].system.changes[0].key).toBe('item-id:skill-id:rank');
   });
 
-  it('keeps the Skill while another granting item is equipped or active in the pack', async () => {
+  it('keeps the Skill while another granting item is worn, ignoring legacy Active flags in the pack', async () => {
     const skill = makeSkill('skill-id');
     const first = makeGear('gloves', 'Climbing', skill.id);
-    const second = makeGear('hat', 'Climbing', skill.id, 'pack');
+    const second = makeGear('hat', 'Climbing', skill.id, 'head');
     second.system.active = true;
     const actor = makeActor(skill, first, second);
     first.system.slot = 'pack';
     await syncGearSkills(actor, packs);
     expect(actor.items.has(skill.id)).toBe(true);
-    second.system.active = false;
+    second.system.slot = 'pack';
     await syncGearSkills(actor, packs);
     expect(actor.items.has(skill.id)).toBe(false);
   });

@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { CHECK_TYPES, STATS } from '../../module/config.mjs';
 import { CreatureModel, PcModel, MobModel, VehicleModel, GmScreenModel, actorModels } from '../../module/data/actor/_module.mjs';
 import {
-  WeaponModel, SkillModel, SpellModel, GearModel, AttackModel, RaceModel, ClassModel, itemModels,
+  WeaponModel, SkillModel, SpellModel, GearModel, AttackModel, RaceModel, ClassModel, AchievementModel, itemModels,
 } from '../../module/data/item/_module.mjs';
 import DCCEffectModel from '../../module/data/effect/effect-model.mjs';
 
@@ -48,12 +48,6 @@ describe('actor schemas', () => {
       expect(field.options.choices).toEqual(Object.fromEntries(STATS.map(s => [s, s])));
     }
     expect(keys(VehicleModel)).not.toContain('healthStat');
-  });
-
-  it('gives each Crawler its own achievements array', () => {
-    const field = PcModel.defineSchema().achievements;
-    expect(field.initial()).toEqual([]);
-    expect(field.initial()).not.toBe(field.initial());
   });
 
   it('stats has exactly the 5 STATS, each with base initial 1', () => {
@@ -150,7 +144,7 @@ describe('item schemas', () => {
   const base = ['description', 'onHotlist', 'linkedItemIds'];
 
   it('weapon', () => {
-    expect(keys(WeaponModel)).toEqual([...base, 'quantity', 'slot', 'active']);
+    expect(keys(WeaponModel)).toEqual([...base, 'quantity', 'slot']);
   });
 
   it('skill', () => {
@@ -177,7 +171,8 @@ describe('item schemas', () => {
   });
 
   it('gear', () => {
-    expect(keys(GearModel)).toEqual(expect.arrayContaining([...base, 'quantity', 'slot', 'active', 'accessory']));
+    expect(keys(GearModel)).toEqual(expect.arrayContaining([...base, 'quantity', 'slot', 'accessory']));
+    expect(keys(GearModel)).not.toContain('active');
   });
 
   it('attack is the canonical offensive-action record', () => {
@@ -204,6 +199,16 @@ describe('item schemas', () => {
       .toEqual(Object.fromEntries(['', ...STATS].map(stat => [stat, stat])));
   });
 
+  it('achievement has the Reward line, content links, claim state and source', () => {
+    expect(keys(AchievementModel)).toEqual([...base, 'reward', 'contents', 'claimed', 'source']);
+    const schema = AchievementModel.defineSchema();
+    expect(schema.reward).toBeInstanceOf(foundry.data.fields.HTMLField);
+    expect(schema.contents.initial).toEqual([]);
+    expect(Object.keys(schema.contents.element.fields)).toEqual(['name', 'uuid']);
+    expect(schema.claimed.initial).toBe(false);
+    expect(schema.source.initial).toBe('');
+  });
+
   it('itemModels maps all item types', () => {
     expect(itemModels).toEqual({
       weapon: WeaponModel,
@@ -213,6 +218,7 @@ describe('item schemas', () => {
       attack: AttackModel,
       race: RaceModel,
       class: ClassModel,
+      achievement: AchievementModel,
     });
   });
 });

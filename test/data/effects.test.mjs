@@ -96,11 +96,14 @@ describe('DCCEffectModel.isSuppressed', () => {
     it(`${type}: pack + inactive is suppressed`, () => {
       expect(effectOn(item(type, { slot: 'pack', active: false })).isSuppressed).toBe(true);
     });
-    it(`${type}: slotted in head is not suppressed (undefined)`, () => {
-      expect(effectOn(item(type, { slot: 'head', active: false })).isSuppressed).toBeUndefined();
+    it(`${type}: worn without an Active flag is not suppressed`, () => {
+      expect(effectOn(item(type, { slot: 'head' })).isSuppressed).toBeUndefined();
     });
-    it(`${type}: pack + active is not suppressed (undefined)`, () => {
-      expect(effectOn(item(type, { slot: 'pack', active: true })).isSuppressed).toBeUndefined();
+    it(`${type}: slotted and active is not suppressed (undefined)`, () => {
+      expect(effectOn(item(type, { slot: 'head', active: true })).isSuppressed).toBeUndefined();
+    });
+    it(`${type}: pack is suppressed even with a legacy Active flag`, () => {
+      expect(effectOn(item(type, { slot: 'pack', active: true })).isSuppressed).toBe(true);
     });
   }
 

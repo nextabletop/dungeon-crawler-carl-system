@@ -45,9 +45,9 @@
     <ol class="dcc-ilist dcc-ilist--inventory">
       <li class="dcc-ihead">
         <span>{{localize "DCC.Sheet.Name"}}</span>
+        <span></span>
         <span>{{localize "DCC.Inventory.Quantity"}}</span>
         <span>{{localize "DCC.Inventory.Slot"}}</span>
-        <span>{{localize "DCC.Inventory.Active"}}</span>
         <span>{{localize "DCC.Inventory.Accessory"}}</span>
         <span></span>
       </li>
@@ -62,10 +62,6 @@
                   {{#if slotConflict}}data-tooltip="{{localize 'DCC.Inventory.SlotConflict'}}"{{/if}} aria-label="{{localize 'DCC.Inventory.Slot'}}">
             {{selectOptions @root.slotOptions selected=slot localize=true}}
           </select>
-        </span>
-        <span class="dcc-icell">
-          <input class="dcc-icheck" type="checkbox" id="{{@root.rootId}}-{{id}}-active" data-field="system.active" {{checked active}}
-                 data-tooltip="{{localize 'DCC.Inventory.ActiveTooltip'}}" aria-label="{{localize 'DCC.Inventory.Active'}}">
         </span>
         <span class="dcc-icell">
           {{#if isWeapon}}

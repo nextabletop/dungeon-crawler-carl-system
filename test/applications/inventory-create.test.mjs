@@ -29,60 +29,77 @@ const makeSheet = () => {
 };
 
 describe('Crawler achievements', () => {
-  const { wait, confirm } = foundry.applications.api.DialogV2;
-  const { editAchievement: edit, deleteAchievement: remove } = PcSheet.DEFAULT_OPTIONS.actions;
-  const entry = { id: 'existing', name: 'First', notes: '' };
-  const target = { dataset: { achievementId: entry.id } };
-  const fixture = () => {
-    const sheet = makeSheet();
-    const source = { achievements: [entry] };
-    sheet.document = { system: { _source: source }, update: vi.fn(async changes => {
-      source.achievements = changes['system.achievements'];
-    }) };
-    sheet._flushForm = vi.fn(async () => true);
-    return { sheet, source };
-  };
-  beforeEach(() => {
-    wait.mockReset();
-    confirm.mockReset();
-  });
-
-  it('adds a separate row and edits the existing row by ID', async () => {
-    const { sheet, source } = fixture();
+  it('keeps the Achievements tab last, after Bio', () => {
     expect(PcSheet.TABS.primary.tabs.slice(-2).map(tab => tab.id)).toEqual(['bio', 'achievements']);
-    wait.mockImplementation(({ buttons }) => buttons[0].callback(null, {
-      form: { elements: { namedItem: name => ({ value: name === 'name' ? '  Second  ' : 'One\nTwo' }) } },
-    }));
-    await edit.call(sheet, null, { dataset: {} });
-    expect(wait.mock.calls[0][0].content).toContain('class="form-group dcc-achievement-field"');
-    const added = source.achievements[1];
-    expect(added).toEqual({ id: expect.any(String), name: 'Second', notes: 'One\nTwo' });
-    expect(added.id).not.toBe(entry.id);
-
-    wait.mockResolvedValue({ name: 'First revised', notes: 'New notes' });
-    await edit.call(sheet, null, target);
-    expect(source.achievements).toEqual([{ id: entry.id, name: 'First revised', notes: 'New notes' }, added]);
   });
 
-  it('only deletes on confirmation and leaves other rows intact', async () => {
-    const { sheet, source } = fixture();
-    const other = { id: 'other', name: 'Other', notes: '' };
-    source.achievements.push(other);
-    confirm.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
-    await remove.call(sheet, null, target);
-    expect(sheet.document.update).not.toHaveBeenCalled();
-    await remove.call(sheet, null, target);
-    expect(source.achievements).toEqual([other]);
+  it('only Crawler sheets may own Achievement Items', () => {
+    expect(PcSheet.ALLOWED_ITEM_TYPES).toContain('achievement');
+    expect(ActorSheetBase.ALLOWED_ITEM_TYPES).not.toContain('achievement');
+    expect(MobSheet.ALLOWED_ITEM_TYPES).not.toContain('achievement');
   });
 
-  it('does not open an editor or write on a read-only sheet', async () => {
-    const { sheet } = fixture();
-    sheet.isEditable = false;
-    await edit.call(sheet, null, target);
-    await remove.call(sheet, null, target);
-    expect(wait).not.toHaveBeenCalled();
-    expect(confirm).not.toHaveBeenCalled();
-    expect(sheet.document.update).not.toHaveBeenCalled();
+  it('the tab manages owned Achievement Items through the shared item actions', () => {
+    const template = readFileSync(new URL('../../templates/actor/pc/achievements.hbs', import.meta.url), 'utf8');
+    expect(template).toContain('data-action="createItem" data-type="achievement"');
+    expect(template).toContain('data-item-id="{{id}}"');
+    expect(template).toContain('data-action="editItem"');
+    expect(template).toContain('data-action="deleteItem"');
+  });
+
+  it('creates an owned Achievement Item via the shared create action', async () => {
+    const sheet = makeSheet();
+    const render = vi.fn();
+    sheet.document.createEmbeddedDocuments = vi.fn().mockResolvedValue([{ sheet: { render } }]);
+    await ActorSheetBase.DEFAULT_OPTIONS.actions.createItem.call(sheet, null, { dataset: { type: 'achievement' } });
+    expect(sheet.document.createEmbeddedDocuments).toHaveBeenCalledWith('Item', [{
+      type: 'achievement',
+      name: 'DCC.Items.New',
+      img: 'icons/sundries/flags/banner-yellow.webp',
+    }]);
+    expect(render).toHaveBeenCalledWith(true);
+  });
+
+  it('prepares named and linked reward contents, omitting blank rows even without reward prose', async () => {
+    const prepare = vi.spyOn(CreatureSheet.prototype, '_prepareContext')
+      .mockResolvedValue({ skills: [], spells: [] });
+    const ux = foundry.applications.ux;
+    const enrich = vi.fn(async text => `enriched:${text}`);
+    foundry.applications.ux = { TextEditor: { implementation: { enrichHTML: enrich } } };
+    const sheet = makeSheet();
+    const achievement = {
+      id: 'award', name: 'Award', img: 'flag.webp', sort: 0, isOwner: true,
+      getRollData: () => ({}),
+      system: {
+        description: '', reward: '', claimed: false,
+        contents: [
+          { name: 'A hefty amount of gold', uuid: '' },
+          { name: 'Custom reward name', uuid: 'Item.reward' },
+          { name: '', uuid: 'Item.other' },
+          { name: '  ', uuid: '' },
+        ],
+      },
+    };
+    sheet.document = {
+      system: { _source: {} }, items: { contents: [] },
+      itemTypes: { achievement: [achievement] },
+      advancementGate: () => ({ linked: false, safehouse: false }),
+    };
+    try {
+      const { achievements } = await sheet._prepareContext({});
+      expect(achievements[0].reward).toBe('');
+      expect(achievements[0].contents).toEqual([
+        { name: 'A hefty amount of gold', link: '' },
+        { name: 'Custom reward name', link: 'enriched:@UUID[Item.reward]' },
+        { name: '', link: 'enriched:@UUID[Item.other]' },
+      ]);
+      expect(enrich).toHaveBeenCalledWith('@UUID[Item.reward]', {
+        relativeTo: achievement, secrets: true, rollData: {},
+      });
+    } finally {
+      prepare.mockRestore();
+      foundry.applications.ux = ux;
+    }
   });
 });
 
@@ -114,7 +131,7 @@ describe('row details', () => {
     expect(attack.indexOf('data-action="toggleRowDetails"')).toBeLessThan(attack.indexOf('dcc-mob-attack-name'));
     expect(attack.indexOf('dcc-mob-attack-name')).toBeLessThan(attack.indexOf('dcc-mob-attack-icon'));
     expect(attack.lastIndexOf('data-action="toggleRowDetails"')).toBeLessThan(attack.indexOf('data-skill-use-index'));
-    expect(achievement).toContain('<summary>{{name}}</summary>');
+    expect(achievement).toContain('data-action="createItem" data-type="achievement"');
   });
 
   it('toggles details for viewers and preserves each row independently across rerenders', async () => {

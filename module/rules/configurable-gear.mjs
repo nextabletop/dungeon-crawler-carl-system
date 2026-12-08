@@ -47,7 +47,7 @@ export async function dropConfigurableGear(actor, item, { choose, packs, canEdit
     const operationId = foundry.utils.randomID();
     const originalSlots = contents(actor.items)
       .filter(existing => existing.system?.slot === selection.slot)
-      .map(existing => ({ id: existing.id, slot: existing.system.slot, active: existing.system.active }));
+      .map(existing => ({ id: existing.id, slot: existing.system.slot }));
     let slotUpdateAttempted = false;
     let gear;
     try {
@@ -73,7 +73,7 @@ export async function dropConfigurableGear(actor, item, { choose, packs, canEdit
         : item.toObject();
       delete data._id;
       data.system.slot = 'pack';
-      data.system.active = false;
+      delete data.system.active;
       data.system.linkedItemIds = [];
       data.flags ??= {};
       data.flags[SYSTEM_ID] ??= {};
@@ -126,11 +126,11 @@ export async function dropConfigurableGear(actor, item, { choose, packs, canEdit
       const currentOccupants = contents(actor.items).filter(existing => existing.system?.slot === selection.slot);
       if (currentOccupants.length !== originalSlots.length
         || originalSlots.some(old => !currentOccupants.some(current =>
-          current.id === old.id && current.system.active === old.active))) {
+          current.id === old.id))) {
         throw new Error('The selected Gear slot changed during the drop. Try again.');
       }
       const updates = [
-        ...originalSlots.map(old => ({ _id: old.id, 'system.slot': 'pack', 'system.active': false })),
+        ...originalSlots.map(old => ({ _id: old.id, 'system.slot': 'pack' })),
         { _id: gear.id, 'system.slot': selection.slot },
       ];
       slotUpdateAttempted = true;
@@ -142,9 +142,9 @@ export async function dropConfigurableGear(actor, item, { choose, packs, canEdit
         for (const old of slotUpdateAttempted ? originalSlots : []) {
           const current = actor.items.get(old.id);
           if (!current) throw new Error('An existing Gear item disappeared during rollback.');
-          if (current.system.slot === 'pack' && current.system.active === false) {
-            restores.push({ _id: old.id, 'system.slot': old.slot, 'system.active': old.active });
-          } else if (current.system.slot !== old.slot || current.system.active !== old.active) {
+          if (current.system.slot === 'pack') {
+            restores.push({ _id: old.id, 'system.slot': old.slot });
+          } else if (current.system.slot !== old.slot) {
             throw new Error('An existing Gear item changed during rollback.');
           }
         }

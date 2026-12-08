@@ -1185,7 +1185,7 @@ describe('inventoryView', () => {
       item('g2', 'gear', 'Ring', 200, { quantity: 1, slot: 'pack', active: true, accessory: true, onHotlist: false, description: '<p>Triggers after Evade.</p>' }),
       item('g1', 'gear', 'Helm', 100, { quantity: 1, slot: 'head', active: false, accessory: false, onHotlist: true }),
       item('g3', 'gear', 'Cap', 300, { quantity: 1, slot: 'head' }),
-      item('g4', 'gear', 'Amulet', 400, { quantity: 3, slot: 'pack', active: false, accessory: true }),
+      item('g4', 'gear', 'Amulet', 400, { quantity: 3, slot: 'feet', active: false, accessory: true }),
     ],
     weapon: [item('w1', 'weapon', 'Gauntlet', 0, { quantity: 2, slot: 'hands', active: false, onHotlist: true })],
   });
@@ -1193,7 +1193,8 @@ describe('inventoryView', () => {
     expect(view.inventory.map(r => r.id)).toEqual(['g1', 'g2', 'g3', 'g4', 'w1']);
   });
   it('rows expose the stored inline values; accessory only for gear', () => {
-    expect(view.inventory[0]).toMatchObject({ name: 'Helm', img: 'g1.svg', quantity: 1, slot: 'head', active: false, onHotlist: true, isWeapon: false, worn: true });
+    expect(view.inventory[0]).toMatchObject({ name: 'Helm', img: 'g1.svg', quantity: 1, slot: 'head', onHotlist: true, isWeapon: false, worn: true });
+    expect(view.inventory[0]).not.toHaveProperty('active');
     expect(view.inventory[1]).toMatchObject({ accessory: true, worn: false });
     expect(view.inventory[4]).toMatchObject({ isWeapon: true, quantity: 2, slot: 'hands', worn: true });
     expect(view.inventory[4].accessory).toBeUndefined();
@@ -1208,10 +1209,18 @@ describe('inventoryView', () => {
   it('omits Hot from Crawler Inventory while retaining hotlist editing on item sheets', () => {
     expect(inventoryTemplate).not.toContain('DCC.Hotlist.Short');
     expect(inventoryTemplate).not.toContain('system.onHotlist');
-    expect(css).toContain('.dcc-ilist--inventory > li { grid-template-columns: minmax(0, 1fr) 48px 84px 44px 36px 64px; }');
+    expect(css).toContain('.dcc-ilist--inventory > li { grid-template-columns: minmax(0, 1fr) 20px 48px 84px 36px 42px; }');
     for (const type of ['gear', 'weapon']) {
       const template = readFileSync(new URL(`../../templates/item/${type}.hbs`, import.meta.url), 'utf8');
       expect(template).toContain('systemFields.onHotlist value=systemSource.onHotlist');
+      expect(template).not.toContain('systemFields.active');
+    }
+  });
+  it('uses slot controls instead of Active checkboxes on Crawler and Mob inventory', () => {
+    const mob = readFileSync(new URL('../../templates/actor/mob/body.hbs', import.meta.url), 'utf8');
+    for (const template of [inventoryTemplate, mob]) {
+      expect(template).toContain('data-field="system.slot"');
+      expect(template).not.toContain('data-field="system.active"');
     }
   });
   it('paper doll: every gear slot in order, the first item (gear before weapons) per slot', () => {
@@ -1221,10 +1230,10 @@ describe('inventoryView', () => {
     expect(view.gearSlots[3].item).toEqual({ id: 'w1', name: 'Gauntlet' });
   });
   it('accessories: active accessory items only', () => {
-    expect(view.accessories).toEqual([{ id: 'g2', name: 'Ring' }]);
+    expect(view.accessories).toEqual([{ id: 'g4', name: 'Amulet' }]);
   });
   it('accessories cap at 10', () => {
-    const many = Array.from({ length: 12 }, (_, i) => item(`a${i}`, 'gear', `A${i}`, i, { slot: 'pack', active: true, accessory: true }));
+    const many = Array.from({ length: 12 }, (_, i) => item(`a${i}`, 'gear', `A${i}`, i, { slot: 'hands', accessory: true }));
     expect(inventoryView({ gear: many }).accessories).toHaveLength(10);
   });
   it('empty input -> empty lists, six empty slots', () => {

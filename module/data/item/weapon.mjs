@@ -1,6 +1,6 @@
 import BaseItemModel from './base-item.mjs';
 import { ITEM_SLOTS } from '../../config.mjs';
-import { int, str, bool } from '../_fields.mjs';
+import { int, str } from '../_fields.mjs';
 
 export default class WeaponModel extends BaseItemModel {
   static defineSchema() {
@@ -8,7 +8,6 @@ export default class WeaponModel extends BaseItemModel {
       ...super.defineSchema(),
       quantity: int(1),
       slot: str('pack', { choices: ITEM_SLOTS }),
-      active: bool(false),
     };
   }
 }

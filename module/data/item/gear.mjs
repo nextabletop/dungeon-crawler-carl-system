@@ -8,7 +8,6 @@ export default class GearModel extends BaseItemModel {
       ...super.defineSchema(),
       quantity: int(1),
       slot: str('pack', { choices: ITEM_SLOTS }),
-      active: bool(false),
       accessory: bool(false),
     };
   }

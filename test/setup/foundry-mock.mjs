@@ -149,7 +149,10 @@ class MockActor extends MockDocument {
     return { ...this.prototypeToken, ...data, options };
   }
 }
-class MockItem extends MockDocument {}
+class MockItem extends MockDocument {
+  static DEFAULT_ICON = 'icons/svg/item-bag.svg';
+  static getDefaultArtwork() { return { img: this.DEFAULT_ICON }; }
+}
 
 globalThis.foundry = {
   documents: { Actor: MockActor, Item: MockItem },

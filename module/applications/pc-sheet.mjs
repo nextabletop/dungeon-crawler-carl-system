@@ -1,16 +1,13 @@
 import DCCCreatureSheet from './creature-sheet.mjs';
 import { ACTOR_PARTIALS, templatePath as path, runGuarded, confirmYesNo } from './actor-sheet-base.mjs';
-import { inventoryView, hotlistCells, advancementView, singleFlight } from './sheet-rows.mjs';
-import { ITEM_SLOTS, HOTLIST_CAP, ACCESSORY_CAP, APP_CLASSES } from '../config.mjs';
+import { inventoryView, hotlistCells, advancementView, singleFlight, isBlankHTML } from './sheet-rows.mjs';
+import { HOTLIST_CAP, ACCESSORY_CAP, APP_CLASSES } from '../config.mjs';
 import { dropRace, dropClass } from '../rules/race.mjs';
 import { skillPotionBonus } from '../rules/skill-potion.mjs';
 import { chooseUntrainedSkill } from './skill-choices.mjs';
 import { chooseRollOptions } from './roll-options.mjs';
 import { isPassiveCheck } from '../rules/items.mjs';
 import { attackSource } from '../rules/item-links.mjs';
-
-/** Inventory slot <select> choices: value -> label key. */
-const SLOT_OPTIONS = Object.freeze(Object.fromEntries(ITEM_SLOTS.map(s => [s, `DCC.Slot.${s}`])));
 
 /**
  * Bio tab rich-text fields (HTMLFields on the pc / creature model), in display
@@ -55,14 +52,15 @@ export default class PcSheet extends DCCCreatureSheet {
       createInventoryItem: PcSheet.#onCreateInventoryItem,
       rollUntrainedSkill: PcSheet.#onRollUntrainedSkill,
       useHotlist: PcSheet.#onUseHotlist,
-      editAchievement: PcSheet.#onEditAchievement,
-      deleteAchievement: PcSheet.#onDeleteAchievement,
       advancementEndSession: PcSheet.#onAdvancementEndSession,
       advancementEndFloor: PcSheet.#onAdvancementEndFloor,
       advancementLevelUp: PcSheet.#onAdvancementLevelUp,
       advancementUndo: PcSheet.#onAdvancementUndo,
     },
   };
+
+  /** Crawlers may also own Achievement Items (dropped from the sidebar or a compendium). */
+  static ALLOWED_ITEM_TYPES = [...DCCCreatureSheet.ALLOWED_ITEM_TYPES, 'achievement'];
 
   static RICH_TEXT_PARTS = { bio: BIO_FIELDS };
 
@@ -174,10 +172,10 @@ export default class PcSheet extends DCCCreatureSheet {
     return Object.assign(context, {
       ...inventoryView(this.document.itemTypes),
       skillsAndSpells: [...context.skills, ...context.spells],
+      achievements: await this.#achievementRows(),
       hotlist: hotlistCells(this.document.items.contents, HOTLIST_CAP).map(PcSheet.#hotlistLabel),
       hotlistCap: HOTLIST_CAP,
       accessoryCap: ACCESSORY_CAP,
-      slotOptions: SLOT_OPTIONS,
       advancement: advancementView(src, context.editable, this.document.advancementGate(src)),
     });
   }
@@ -251,76 +249,26 @@ export default class PcSheet extends DCCCreatureSheet {
     await this.document.useHotlistItem(item, ...(checkOptions === undefined ? [] : [{ checkOptions }]));
   }
 
-  #manageAchievement = singleFlight((id, remove = false) => runGuarded(async () => {
-    if (!this.isEditable || !(await this._flushForm())) return;
-    const read = () => this.document.system._source.achievements;
-    const current = id && read().find(entry => entry.id === id);
-    const missing = () => ui.notifications.warn(game.i18n.localize('DCC.Achievement.Missing'));
-    if ((id || remove) && !current) return missing();
-    const escape = foundry.utils.escapeHTML;
-    let update;
-    if (remove) {
-      if (!await confirmYesNo('DCC.Achievement.Delete',
-        escape(game.i18n.format('DCC.Achievement.ConfirmDelete', { name: current.name })))) return;
-    } else {
-      update = await PcSheet.#achievementDialog(current);
-      if (!update) return;
-    }
-
-    if (!this.isEditable) return;
-    const entries = read();
-    if (id && !entries.some(entry => entry.id === id)) return missing();
-    const achievements = remove ? entries.filter(entry => entry.id !== id)
-      : id ? entries.map(entry => entry.id === id ? { ...entry, ...update } : entry)
-        : [...entries, { id: foundry.utils.randomID(), ...update }];
-    await this.document.update({ 'system.achievements': achievements });
-  }));
-
-  static async #achievementDialog(entry) {
-    const localize = key => game.i18n.localize(key);
-    const escape = foundry.utils.escapeHTML;
-    const title = localize(entry ? 'DCC.Achievement.Edit' : 'DCC.Achievement.Add');
-    let draft = entry || { name: '', notes: '' };
-    while (true) {
-      const result = await foundry.applications.api.DialogV2.wait({
-        window: { title },
-        position: { width: 520 },
-        content: `
-          <div class="form-group dcc-achievement-field">
-            <label for="dcc-achievement-name">${escape(localize('DCC.Sheet.Name'))}</label>
-            <input id="dcc-achievement-name" name="name" type="text" value="${escape(draft.name)}">
-          </div>
-          <div class="form-group dcc-achievement-field">
-            <label for="dcc-achievement-notes">${escape(localize('DCC.Bio.Notes'))}</label>
-            <textarea id="dcc-achievement-notes" name="notes" rows="8">\n${escape(draft.notes)}</textarea>
-          </div>`,
-        buttons: [
-          {
-            action: 'save', label: localize('DCC.Achievement.Save'), default: true,
-            callback: (_event, button) => ({
-              name: button.form.elements.namedItem('name').value.trim(),
-              notes: button.form.elements.namedItem('notes').value,
-            }),
-          },
-          { action: 'cancel', label: localize('COMMON.Cancel'), type: 'button' },
-        ],
-        classes: [...APP_CLASSES],
-        rejectClose: false,
-        modal: true,
-      });
-      if (result === null || result === 'cancel') return null;
-      if (result.name) return result;
-      draft = result;
-      ui.notifications.warn(localize('DCC.Achievement.NameRequired'));
-    }
-  }
-
-  static async #onEditAchievement(_event, target) {
-    await this.#manageAchievement(target.dataset.achievementId);
-  }
-
-  static async #onDeleteAchievement(_event, target) {
-    await this.#manageAchievement(target.dataset.achievementId, true);
+  /** Achievements tab rows: owned Items with enriched descriptions, rewards and contents. */
+  async #achievementRows() {
+    const enrich = (text, item) => foundry.applications.ux.TextEditor.implementation.enrichHTML(text, {
+      relativeTo: item, secrets: item.isOwner, rollData: item.getRollData(),
+    });
+    const items = [...this.document.itemTypes.achievement].sort((a, b) => a.sort - b.sort);
+    return Promise.all(items.map(async item => ({
+      id: item.id,
+      name: item.name,
+      img: item.img,
+      description: isBlankHTML(item.system.description) ? '' : await enrich(item.system.description, item),
+      reward: isBlankHTML(item.system.reward) ? '' : await enrich(item.system.reward, item),
+      contents: await Promise.all(item.system.contents
+        .filter(entry => entry.name.trim() || entry.uuid)
+        .map(async entry => ({
+          name: entry.name,
+          link: entry.uuid ? await enrich(`@UUID[${entry.uuid}]`, item) : '',
+        }))),
+      claimed: item.system.claimed,
+    })));
   }
 
   /* -------------------------------------------- */

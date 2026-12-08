@@ -4,6 +4,7 @@ import { DCC_CHANGE_TYPE, describeChange } from '../effects/dcc-change.mjs';
 import { enableViewOnlyControls, isBlankHTML } from './sheet-rows.mjs';
 import { attackSource, effectiveAttackRank, itemLinkState } from '../rules/item-links.mjs';
 import { legacyUpgradeConversion, needsOriginalUpgradeText, upgradeTierRows } from '../rules/upgrade-tiers.mjs';
+import { rewardContentUuids, unlinkedRewardItems, canClaimRewards, isClaimableContent } from '../rules/achievements.mjs';
 import { HTML_TEXT_MAX } from '../rules/card.mjs';
 
 export { upgradeTierRows } from '../rules/upgrade-tiers.mjs';
@@ -79,6 +80,10 @@ export default class DCCItemSheet extends HandlebarsApplicationMixin(foundry.app
       deleteSkillUse: DCCItemSheet.#onDeleteSkillUse,
       addUpgradeTier: DCCItemSheet.#onAddUpgradeTier,
       deleteUpgradeTier: DCCItemSheet.#onDeleteUpgradeTier,
+      addRewardContent: DCCItemSheet.#onAddRewardContent,
+      deleteRewardContent: DCCItemSheet.#onDeleteRewardContent,
+      unlinkRewardContent: DCCItemSheet.#onUnlinkRewardContent,
+      claimRewards: DCCItemSheet.#onClaimRewards,
     },
   };
 
@@ -99,6 +104,8 @@ export default class DCCItemSheet extends HandlebarsApplicationMixin(foundry.app
     if (!['skill', 'spell'].includes(this.document.type)) {
       delete parts.upgradeTiers;
     }
+    // Achievements carry no modifiers; their rewards replace the effects list.
+    if (this.document.type === 'achievement') delete parts.effects;
     return parts;
   }
 
@@ -187,6 +194,7 @@ export default class DCCItemSheet extends HandlebarsApplicationMixin(foundry.app
         };
       }),
     } : null;
+    const achievement = this.document.type === 'achievement' ? await this.#achievementContext(systemSource) : {};
     return Object.assign(context, {
       system,
       systemSource,
@@ -211,8 +219,29 @@ export default class DCCItemSheet extends HandlebarsApplicationMixin(foundry.app
       originalUpgradesTooLong: (systemSource.upgrades?.length ?? 0) > HTML_TEXT_MAX,
       effects,
       attackLink,
+      ...achievement,
       config: CONFIG.DCC,
     });
+  }
+
+  /** Rewards context (achievement only): the Reward line and the content-link rows. */
+  async #achievementContext(systemSource) {
+    const enrich = text => foundry.applications.ux.TextEditor.implementation.enrichHTML(text, {
+      relativeTo: this.document, secrets: this.document.isOwner, rollData: this.document.getRollData(),
+    });
+    const reward = systemSource.reward ?? '';
+    const rewardContents = await Promise.all((systemSource.contents ?? []).map(async (entry, index) => ({
+      index,
+      name: entry.name ?? '',
+      uuid: entry.uuid,
+      link: entry.uuid ? await enrich(`@UUID[${entry.uuid}]`) : '',
+    })));
+    return {
+      rewardHTML: await enrich(reward),
+      rewardEmpty: isBlankHTML(reward),
+      rewardContents,
+      showClaim: canClaimRewards(this.document),
+    };
   }
 
   /**
@@ -227,6 +256,12 @@ export default class DCCItemSheet extends HandlebarsApplicationMixin(foundry.app
     const section = this.element.querySelector('.dcc-item-description');
     const label = section?.querySelector('.dcc-bar');
     section?.querySelector('prose-mirror')?.setAttribute('aria-labelledby', label?.id ?? '');
+    if (this.document.type === 'achievement' && this.isEditable) {
+      new foundry.applications.ux.DragDrop.implementation({
+        dropSelector: '.dcc-reward-content',
+        callbacks: { drop: this.#onDropRewardContent.bind(this) },
+      }).bind(this.element);
+    }
   }
 
   /**
@@ -239,7 +274,7 @@ export default class DCCItemSheet extends HandlebarsApplicationMixin(foundry.app
   async _onFirstRender(context, options) {
     await super._onFirstRender(context, options);
     this.element.addEventListener('close', event => {
-      if (event.target.matches?.('.dcc-item-description prose-mirror')) this.render();
+      if (event.target.matches?.('.dcc-item-description prose-mirror, .dcc-item-rewards prose-mirror')) this.render();
     });
   }
 
@@ -267,6 +302,7 @@ export default class DCCItemSheet extends HandlebarsApplicationMixin(foundry.app
     try {
       const formData = new foundry.applications.ux.FormDataExtended(this.form);
       delete formData.object['system.description'];
+      if (this.document.type === 'achievement') delete formData.object['system.reward'];
       const submitData = this._prepareSubmitData(null, this.form, formData);
       await this._processSubmitData(null, this.form, submitData);
       return true;
@@ -344,5 +380,96 @@ export default class DCCItemSheet extends HandlebarsApplicationMixin(foundry.app
     const tiers = Array.from(this.document.system._source.upgradeTiers ?? []);
     if (!Number.isInteger(index) || index < 0 || index >= tiers.length) return;
     await this.document.update({ 'system.upgradeTiers': tiers.filter((_tier, tierIndex) => tierIndex !== index) });
+  }
+
+  /** @this {DCCItemSheet} */
+  static async #onAddRewardContent() {
+    if (this.document.type !== 'achievement' || !(await this._flushItemForm())) return;
+    const contents = Array.from(this.document.system._source.contents ?? []);
+    await this.document.update({ 'system.contents': [...contents, { name: '', uuid: '' }] });
+  }
+
+  /** Remove one reward content row. @this {DCCItemSheet} */
+  static async #onDeleteRewardContent(_event, target) {
+    if (this.document.type !== 'achievement' || !(await this._flushItemForm())) return;
+    const index = Number(target.dataset.contentIndex);
+    const contents = Array.from(this.document.system._source.contents ?? []);
+    if (!Number.isInteger(index) || index < 0 || index >= contents.length) return;
+    await this.document.update({ 'system.contents': contents.filter((_entry, entryIndex) => entryIndex !== index) });
+  }
+
+  /** Keep the reward name when removing its optional Item link. @this {DCCItemSheet} */
+  static async #onUnlinkRewardContent(_event, target) {
+    if (this.document.type !== 'achievement' || !(await this._flushItemForm())) return;
+    const index = Number(target.dataset.contentIndex);
+    const contents = Array.from(this.document.system._source.contents ?? []);
+    if (!Number.isInteger(index) || index < 0 || index >= contents.length) return;
+    contents[index] = { ...contents[index], uuid: '' };
+    await this.document.update({ 'system.contents': contents });
+  }
+
+  /** An Item dropped on a reward content row links it as that row's content. */
+  async #onDropRewardContent(event) {
+    if (this.document.type !== 'achievement' || !this.isEditable) return;
+    const row = event.target?.closest('[data-content-index]');
+    if (!row) return;
+    const data = foundry.applications.ux.TextEditor.implementation.getDragEventData(event);
+    if (data?.type !== 'Item' || !data.uuid) return;
+    const item = await fromUuid(data.uuid);
+    if (!isClaimableContent(item) || item.uuid === this.document.uuid) {
+      ui.notifications.warn(game.i18n.localize('DCC.ItemSheet.InvalidContent'));
+      return;
+    }
+    if (!(await this._flushItemForm())) return;
+    const index = Number(row.dataset.contentIndex);
+    const contents = Array.from(this.document.system._source.contents ?? []);
+    if (!Number.isInteger(index) || index < 0 || index >= contents.length) return;
+    contents[index] = {
+      ...contents[index],
+      name: contents[index].name?.trim() ? contents[index].name : item.name,
+      uuid: item.uuid,
+    };
+    await this.document.update({ 'system.contents': contents });
+  }
+
+  /** In-flight Claim Rewards (a second click while one runs is dropped). */
+  #claiming = false;
+
+  /** Grant named and linked rewards to the owning Crawler, once. @this {DCCItemSheet} */
+  static async #onClaimRewards() {
+    if (this.#claiming) return;
+    this.#claiming = true;
+    try {
+      await this.#claimRewards();
+    } catch (err) {
+      ui.notifications.error(err, { console: true });
+    } finally {
+      this.#claiming = false;
+    }
+  }
+
+  async #claimRewards() {
+    if (this.document.type !== 'achievement' || !(await this._flushItemForm())) return;
+    if (!canClaimRewards(this.document) || !this.isEditable) return;
+    const actor = this.document.parent;
+    const payloads = unlinkedRewardItems(this.document.system._source);
+    const missing = [];
+    for (const uuid of rewardContentUuids(this.document.system._source)) {
+      const item = await fromUuid(uuid);
+      if (!isClaimableContent(item)) {
+        missing.push(uuid);
+        continue;
+      }
+      payloads.push(game.items.fromCompendium(item, { clearFolder: true, clearOwnership: true }));
+    }
+    if (missing.length) {
+      ui.notifications.warn(game.i18n.format('DCC.ItemSheet.MissingContents', { ids: missing.join(', ') }));
+    }
+    if (!payloads.length) return;
+    await actor.createEmbeddedDocuments('Item', payloads);
+    await this.document.update({ 'system.claimed': true });
+    ui.notifications.info(game.i18n.format('DCC.ItemSheet.RewardsClaimedNotice', {
+      count: payloads.length, name: actor.name,
+    }));
   }
 }

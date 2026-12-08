@@ -1,0 +1,126 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+foundry.applications.api = { HandlebarsApplicationMixin: base => base };
+foundry.applications.sheets = { ItemSheet: class { async _onRender() {} } };
+const { default: ItemSheet } = await import('../../module/applications/item-sheet.mjs');
+const { default: DCCItem } = await import('../../module/documents/item.mjs');
+const actions = ItemSheet.DEFAULT_OPTIONS.actions;
+
+const makeSheet = (contents = []) => {
+  const sheet = new ItemSheet();
+  sheet.isEditable = true;
+  sheet.element = { querySelector: () => null };
+  sheet.document = {
+    type: 'achievement',
+    system: { _source: { contents } },
+    update: vi.fn(),
+  };
+  sheet._flushItemForm = vi.fn(async () => sheet.isEditable);
+  return sheet;
+};
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe('Achievement reward contents', () => {
+  it('uses the gold flag as default artwork for Achievements without changing other Item defaults', () => {
+    expect(DCCItem.getDefaultArtwork({ type: 'achievement' })).toEqual({
+      img: 'icons/sundries/flags/banner-yellow.webp',
+    });
+    expect(DCCItem.getDefaultArtwork({ type: 'gear' })).toEqual(
+      foundry.documents.Item.getDefaultArtwork({ type: 'gear' }),
+    );
+  });
+
+  it('adds a row that accepts a manual name without an Item link', async () => {
+    const sheet = makeSheet([{ name: 'Pink glitter', uuid: '' }]);
+    await actions.addRewardContent.call(sheet);
+    expect(sheet.document.update).toHaveBeenCalledWith({
+      'system.contents': [{ name: 'Pink glitter', uuid: '' }, { name: '', uuid: '' }],
+    });
+  });
+
+  it('unlinks only the selected reward and retains its manual name', async () => {
+    const untouched = { name: 'Pliers', uuid: 'Item.pliers' };
+    const sheet = makeSheet([{ name: 'My reward', uuid: 'Item.glitter' }, untouched]);
+    await actions.unlinkRewardContent.call(sheet, null, { dataset: { contentIndex: '0' } });
+    expect(sheet.document.update).toHaveBeenCalledWith({
+      'system.contents': [{ name: 'My reward', uuid: '' }, untouched],
+    });
+  });
+
+  it.each([
+    ['My custom reward', 'My custom reward'],
+    ['', 'Pink glitter'],
+  ])('links a dropped Item while preserving or initializing the name %j', async (name, expectedName) => {
+    const sheet = makeSheet([{ name, uuid: '' }]);
+    const item = { documentName: 'Item', type: 'gear', name: 'Pink glitter', uuid: 'Item.glitter' };
+    vi.stubGlobal('fromUuid', vi.fn(async () => item));
+    let drop;
+    foundry.applications.ux = {
+      TextEditor: { implementation: { getDragEventData: () => ({ type: 'Item', uuid: item.uuid }) } },
+      DragDrop: { implementation: class {
+        constructor({ callbacks }) { drop = callbacks.drop; }
+        bind() {}
+      } },
+    };
+    await sheet._onRender({}, {});
+    await drop({
+      currentTarget: sheet.element,
+      target: { closest: () => ({ dataset: { contentIndex: '0' } }) },
+    });
+    expect(sheet.document.update).toHaveBeenCalledWith({
+      'system.contents': [{ name: expectedName, uuid: item.uuid }],
+    });
+  });
+
+  it('does not alter rewards on a read-only sheet or if pending fields fail validation', async () => {
+    const sheet = makeSheet([{ name: 'My reward', uuid: 'Item.glitter' }]);
+    sheet.isEditable = false;
+    await actions.addRewardContent.call(sheet);
+    await actions.unlinkRewardContent.call(sheet, null, { dataset: { contentIndex: '0' } });
+    expect(sheet.document.update).not.toHaveBeenCalled();
+    sheet.isEditable = true;
+    sheet._flushItemForm.mockResolvedValue(false);
+    await actions.addRewardContent.call(sheet);
+    await actions.unlinkRewardContent.call(sheet, null, { dataset: { contentIndex: '0' } });
+    expect(sheet.document.update).not.toHaveBeenCalled();
+  });
+
+  it('claims mixed named and linked rewards once without creating blank Items', async () => {
+    const sheet = makeSheet([
+      { name: '  Pink glitter  ', uuid: '' },
+      { name: 'Linked reward', uuid: 'Item.pliers' },
+      { name: '', uuid: '' },
+    ]);
+    const actor = { type: 'pc', name: 'Crawler', createEmbeddedDocuments: vi.fn() };
+    sheet.document.parent = actor;
+    sheet.document.update.mockImplementation(async update => {
+      sheet.document.system._source.claimed = update['system.claimed'];
+    });
+    const linkedData = { name: 'Pliers', type: 'gear', system: { quantity: 2 } };
+    game.items = { fromCompendium: vi.fn(() => linkedData) };
+    vi.stubGlobal('fromUuid', vi.fn(async () => ({ documentName: 'Item', type: 'gear' })));
+    vi.stubGlobal('ui', { notifications: { error: vi.fn(), info: vi.fn(), warn: vi.fn() } });
+    await actions.claimRewards.call(sheet);
+    expect(actor.createEmbeddedDocuments).toHaveBeenCalledWith('Item', [
+      { name: 'Pink glitter', type: 'gear', img: 'icons/svg/chest.svg' },
+      linkedData,
+    ]);
+    expect(sheet.document.update).toHaveBeenCalledWith({ 'system.claimed': true });
+    await actions.claimRewards.call(sheet);
+    expect(actor.createEmbeddedDocuments).toHaveBeenCalledOnce();
+  });
+
+  it('claims a manual-only reward without needing to resolve an Item', async () => {
+    const sheet = makeSheet([{ name: 'A bucket of pink glitter', uuid: '' }]);
+    sheet.document.parent = { type: 'pc', createEmbeddedDocuments: vi.fn() };
+    vi.stubGlobal('fromUuid', vi.fn());
+    vi.stubGlobal('ui', { notifications: { error: vi.fn(), info: vi.fn(), warn: vi.fn() } });
+    await actions.claimRewards.call(sheet);
+    expect(sheet.document.parent.createEmbeddedDocuments).toHaveBeenCalledWith('Item', [
+      { name: 'A bucket of pink glitter', type: 'gear', img: 'icons/svg/chest.svg' },
+    ]);
+    expect(fromUuid).not.toHaveBeenCalled();
+    expect(ui.notifications.error).not.toHaveBeenCalled();
+  });
+});

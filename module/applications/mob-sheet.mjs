@@ -36,7 +36,7 @@ export default class MobSheet extends DCCCreatureSheet {
     const context = await super._prepareContext(options);
     return Object.assign(context, {
       skillsAndSpells: [...context.skills, ...context.spells],
-      inventory: inventoryView(this.document.itemTypes).inventory,
+      ...inventoryView(this.document.itemTypes),
     });
   }
 }

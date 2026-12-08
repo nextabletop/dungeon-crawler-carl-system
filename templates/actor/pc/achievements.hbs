@@ -3,26 +3,43 @@
     <div class="dcc-bar dcc-bar--list">
       <span>{{localize "DCC.Tab.achievements"}}</span>
       {{#if editable}}
-      <button type="button" class="dcc-addbtn" data-action="editAchievement">
+      <button type="button" class="dcc-addbtn" data-action="createItem" data-type="achievement">
         <i class="fa-solid fa-plus" aria-hidden="true"></i> {{localize "DCC.Achievement.Add"}}
       </button>
       {{/if}}
     </div>
     <ul class="dcc-achievements">
-      {{#each systemSource.achievements}}
-      <li class="dcc-irow dcc-achievement">
+      {{#each achievements}}
+      <li class="dcc-irow dcc-achievement" data-item-id="{{id}}">
         <details>
-          <summary>{{name}}</summary>
-          <p class="dcc-achievement-notes">{{notes}}</p>
+          <summary>
+            <img src="{{img}}" alt="" width="20" height="20">
+            <span>{{name}}</span>
+            {{#if claimed}}<span class="dcc-reward-claimed">{{localize "DCC.ItemSheet.RewardsClaimed"}}</span>{{/if}}
+          </summary>
+          {{#if description}}<div class="dcc-achievement-notes">{{{description}}}</div>{{/if}}
+          {{#if (or reward contents.length)}}
+          <div class="dcc-achievement-reward">
+            <strong>{{localize "DCC.ItemSheet.Rewards"}}:</strong> {{{reward}}}
+            {{#if contents}}
+            <ul class="dcc-achievement-contents">
+              {{#each contents}}
+              <li>{{#if name}}{{name}} {{/if}}{{#if link}}{{{link}}}{{/if}}</li>
+              {{/each}}
+            </ul>
+            {{/if}}
+          </div>
+          {{/if}}
         </details>
-        {{#if @root.editable}}
         <div class="dcc-icontrols">
-          <button type="button" class="icon fa-solid fa-pen-to-square" data-action="editAchievement" data-achievement-id="{{id}}"
+          <button type="button" class="icon fa-solid fa-pen-to-square" id="{{@root.rootId}}-{{id}}-edit"
+                  data-action="editItem" data-view-only
                   data-tooltip aria-label="{{localize 'DCC.Achievement.Edit'}}"></button>
-          <button type="button" class="icon fa-solid fa-trash" data-action="deleteAchievement" data-achievement-id="{{id}}"
+          {{#if @root.editable}}
+          <button type="button" class="icon fa-solid fa-trash" id="{{@root.rootId}}-{{id}}-delete" data-action="deleteItem"
                   data-tooltip aria-label="{{localize 'DCC.Achievement.Delete'}}"></button>
+          {{/if}}
         </div>
-        {{/if}}
       </li>
       {{else}}
       <li class="dcc-iempty">{{localize "DCC.Achievement.Empty"}}</li>

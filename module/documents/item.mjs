@@ -1,7 +1,7 @@
 import {
   createGrantedAttack, linkedItemIdsToDelete, removeGrantedAttack, setAttackSource,
 } from '../rules/item-links.mjs';
-import { SYSTEM_ID } from '../config.mjs';
+import { DEFAULT_ITEM_ICONS, SYSTEM_ID } from '../config.mjs';
 import { isTemporaryGearSkill, syncGearSkills } from '../rules/gear-skills.mjs';
 import { legacyUpgradeConversion } from '../rules/upgrade-tiers.mjs';
 
@@ -14,6 +14,11 @@ async function syncGearSkillsGuarded(actor) {
 }
 
 export default class DCCItem extends foundry.documents.Item {
+  static getDefaultArtwork(itemData) {
+    if (itemData.type === 'achievement') return { img: DEFAULT_ITEM_ICONS.achievement };
+    return super.getDefaultArtwork(itemData);
+  }
+
   async setAttackSource(sourceId = '') {
     return setAttackSource(this, sourceId);
   }
@@ -60,7 +65,7 @@ export default class DCCItem extends foundry.documents.Item {
     if (isAttack === true) await createGrantedAttack(this);
     else if (isAttack === false) await removeGrantedAttack(this);
     if (!options.dccSkipGearSkillSync
-      && ((this.type === 'gear' && (foundry.utils.hasProperty(changed, 'system.slot') || foundry.utils.hasProperty(changed, 'system.active')))
+      && ((this.type === 'gear' && foundry.utils.hasProperty(changed, 'system.slot'))
         || (this.type === 'skill' && foundry.utils.hasProperty(changed, 'name')))) {
       await syncGearSkillsGuarded(this.parent);
     }

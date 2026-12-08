@@ -1,0 +1,74 @@
+<section class="dcc-item-body">
+  {{> "systems/dungeon-crawler-carl/templates/item/partials/header.hbs"}}
+  <div class="dcc-box dcc-item-section">
+    <div class="dcc-bar">{{typeLabel}}</div>
+    <div class="dcc-item-grid">
+      {{formGroup systemFields.source value=systemSource.source rootId=rootId}}
+      <div class="dcc-item-flags">
+        {{formGroup systemFields.claimed value=systemSource.claimed rootId=rootId}}
+      </div>
+    </div>
+  </div>
+  <div class="dcc-box dcc-item-section dcc-item-rewards">
+    <div class="dcc-bar" id="{{rootId}}-reward-label">{{localize "DCC.ItemSheet.Rewards"}}</div>
+    {{#if editable}}
+    {{formInput systemFields.reward value=systemSource.reward enriched=rewardHTML toggled=true}}
+    {{else}}
+    <div class="dcc-item-view" role="group" aria-labelledby="{{rootId}}-reward-label">{{#if rewardEmpty}}<span class="dcc-item-empty">&mdash;</span>{{else}}{{{rewardHTML}}}{{/if}}</div>
+    {{/if}}
+    <div class="dcc-reward-inventory">
+    <ul class="dcc-reward-contents">
+      {{#each rewardContents}}
+      <li class="dcc-irow dcc-reward-content" data-content-index="{{index}}">
+        <div class="dcc-reward-details">
+        {{#if @root.editable}}
+        <input type="hidden" name="system.contents.{{index}}.uuid" value="{{uuid}}">
+        <input type="text" id="{{@root.rootId}}-content-{{index}}-name"
+               name="system.contents.{{index}}.name" value="{{name}}"
+               aria-label="{{localize 'DCC.ItemSheet.ContentName'}}"
+               placeholder="{{localize 'DCC.ItemSheet.ContentName'}}">
+        {{else}}
+        {{#if name}}<span>{{name}}</span>{{/if}}
+        {{/if}}
+        {{#if link}}
+        <span class="dcc-reward-link">{{{link}}}</span>
+        {{else if @root.editable}}
+        <span class="dcc-reward-drop">{{localize "DCC.ItemSheet.DropContent"}}</span>
+        {{/if}}
+        </div>
+        {{#if @root.editable}}
+        <span class="dcc-icontrols">
+          {{#if uuid}}
+          <button type="button" class="icon fa-solid fa-link-slash" id="{{@root.rootId}}-content-{{index}}-unlink"
+                  data-action="unlinkRewardContent" data-content-index="{{index}}"
+                  data-tooltip aria-label="{{localize 'DCC.ItemSheet.UnlinkContent'}}"></button>
+          {{/if}}
+          <button type="button" class="icon fa-solid fa-trash" id="{{@root.rootId}}-content-{{index}}-delete"
+                  data-action="deleteRewardContent" data-content-index="{{index}}"
+                  data-tooltip aria-label="{{localize 'DCC.ItemSheet.DeleteContent'}}"></button>
+        </span>
+        {{/if}}
+      </li>
+      {{else}}
+      <li class="dcc-iempty">{{localize "DCC.ItemSheet.NoContents"}}</li>
+      {{/each}}
+    </ul>
+    {{#if editable}}
+    <div class="dcc-reward-actions">
+      <button type="button" class="dcc-addbtn" data-action="addRewardContent">
+        <i class="fa-solid fa-plus" aria-hidden="true"></i> {{localize "DCC.ItemSheet.AddContent"}}
+      </button>
+      {{#if showClaim}}
+      <button type="button" class="dcc-addbtn" data-action="claimRewards">
+        <i class="fa-solid fa-gift" aria-hidden="true"></i> {{localize "DCC.ItemSheet.ClaimRewards"}}
+      </button>
+      {{/if}}
+      {{#if systemSource.claimed}}
+      <span class="dcc-reward-claimed">{{localize "DCC.ItemSheet.RewardsClaimed"}}</span>
+      {{/if}}
+    </div>
+    {{/if}}
+    </div>
+  </div>
+  {{> "systems/dungeon-crawler-carl/templates/item/partials/description.hbs"}}
+</section>
