@@ -22,8 +22,8 @@ describe('rewardContentUuids', () => {
     ] };
     expect(rewardContentUuids(system)).toEqual(['Item.a']);
     expect(unlinkedRewardItems(system)).toEqual([
-      { name: 'A bucket of pink glitter', type: 'gear', img: 'icons/svg/chest.svg' },
-      { name: 'A pair of pliers', type: 'gear', img: 'icons/svg/chest.svg' },
+      { name: 'A bucket of pink glitter', type: 'gear', img: 'icons/containers/bags/pouch-simple-brown.webp' },
+      { name: 'A pair of pliers', type: 'gear', img: 'icons/containers/bags/pouch-simple-brown.webp' },
     ]);
     expect(canClaimRewards({ type: 'achievement', parent: { type: 'pc' }, system })).toBe(true);
     expect(canClaimRewards({

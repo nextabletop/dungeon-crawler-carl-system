@@ -33,7 +33,8 @@
       "attack": { "htmlFields": ["description"] },
       "race": { "htmlFields": ["description", "effectDescription"] },
       "class": { "htmlFields": ["description", "effectDescription"] },
-      "achievement": { "htmlFields": ["description", "reward"] }
+      "achievement": { "htmlFields": ["description", "reward"] },
+      "lootBox": { "htmlFields": ["description"] }
     }
   },
   "grid": { "type": 1, "distance": 5, "units": "ft", "diagonals": 0 },

@@ -12,5 +12,34 @@
       {{/if}}
     </div>
   </div>
+  <div class="dcc-box dcc-item-section">
+    <div class="dcc-bar">{{localize "DCC.ItemSheet.Attack"}}</div>
+    {{#if sourceAttack.linked}}
+    <p class="hint">{{localize "DCC.ItemSheet.WeaponAttackOwnedHint"}}</p>
+    <div class="dcc-item-actions">
+      <button type="button" class="dcc-rollbtn" data-action="editGrantedAttack" data-view-only>
+        <i class="fa-solid fa-pen-to-square" inert></i> {{localize "DCC.ItemSheet.EditAttack"}}
+      </button>
+    </div>
+    {{else}}
+    <p class="hint">{{localize "DCC.ItemSheet.WeaponAttackDefaultsHint"}}</p>
+    <div class="dcc-item-grid">
+      {{formGroup systemFields.attackDefaults.fields.skillName value=systemSource.attackDefaults.skillName label=(localize "DCC.ItemSheet.PrimarySkill") rootId=rootId}}
+      {{formGroup systemFields.attackDefaults.fields.stat value=systemSource.attackDefaults.stat label=(localize "DCC.Item.FIELDS.stat.label") options=selectOptions.attackStat rootId=rootId}}
+      {{formGroup systemFields.attackDefaults.fields.die value=systemSource.attackDefaults.die label=(localize "DCC.Item.FIELDS.die.label") rootId=rootId}}
+      {{formGroup systemFields.attackDefaults.fields.damageStat value=systemSource.attackDefaults.damageStat label=(localize "DCC.Item.FIELDS.damageStat.label") options=selectOptions.damageStat rootId=rootId}}
+      {{formGroup systemFields.attackDefaults.fields.damageBonus value=systemSource.attackDefaults.damageBonus label=(localize "DCC.Item.FIELDS.damageBonus.label") rootId=rootId}}
+      {{formGroup systemFields.attackDefaults.fields.damageType value=systemSource.attackDefaults.damageType label=(localize "DCC.Item.FIELDS.damageType.label") rootId=rootId}}
+      {{formGroup systemFields.attackDefaults.fields.range value=systemSource.attackDefaults.range label=(localize "DCC.Item.FIELDS.range.label") rootId=rootId classes="dcc-item-wide"}}
+    </div>
+    {{#if sourceAttack.owned}}{{#if editable}}
+    <div class="dcc-item-actions">
+      <button type="button" class="dcc-rollbtn" data-action="editGrantedAttack">
+        <i class="fa-solid fa-plus" inert></i> {{localize "DCC.ItemSheet.CreateAttack"}}
+      </button>
+    </div>
+    {{/if}}{{/if}}
+    {{/if}}
+  </div>
   {{> "systems/dungeon-crawler-carl/templates/item/partials/description.hbs"}}
 </section>

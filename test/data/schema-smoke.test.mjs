@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { CHECK_TYPES, STATS } from '../../module/config.mjs';
 import { CreatureModel, PcModel, MobModel, VehicleModel, GmScreenModel, actorModels } from '../../module/data/actor/_module.mjs';
 import {
-  WeaponModel, SkillModel, SpellModel, GearModel, AttackModel, RaceModel, ClassModel, AchievementModel, itemModels,
+  WeaponModel, SkillModel, SpellModel, GearModel, AttackModel, RaceModel, ClassModel, AchievementModel, LootBoxModel, itemModels,
 } from '../../module/data/item/_module.mjs';
 import DCCEffectModel from '../../module/data/effect/effect-model.mjs';
 
@@ -144,7 +144,8 @@ describe('item schemas', () => {
   const base = ['description', 'onHotlist', 'linkedItemIds'];
 
   it('weapon', () => {
-    expect(keys(WeaponModel)).toEqual([...base, 'quantity', 'slot']);
+    expect(keys(WeaponModel)).toEqual([...base, 'quantity', 'slot', 'attackDefaults']);
+    expect(WeaponModel.defineSchema().slot.initial).toBe('rightHand');
   });
 
   it('skill', () => {
@@ -209,6 +210,15 @@ describe('item schemas', () => {
     expect(schema.source.initial).toBe('');
   });
 
+  it('loot boxes allow a generic tier and share the named/linked contents schema', () => {
+    const schema = LootBoxModel.defineSchema();
+    expect(keys(LootBoxModel)).toEqual([...base, 'tier', 'contents']);
+    expect(schema.tier.initial).toBe('');
+    expect(schema.tier.options.blank).toBe(true);
+    expect(schema.tier.options.choices).toHaveProperty('');
+    expect(Object.keys(schema.contents.element.fields)).toEqual(['name', 'uuid']);
+  });
+
   it('itemModels maps all item types', () => {
     expect(itemModels).toEqual({
       weapon: WeaponModel,
@@ -219,6 +229,7 @@ describe('item schemas', () => {
       race: RaceModel,
       class: ClassModel,
       achievement: AchievementModel,
+      lootBox: LootBoxModel,
     });
   });
 });

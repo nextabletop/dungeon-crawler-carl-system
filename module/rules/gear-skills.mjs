@@ -5,7 +5,7 @@ import { parseTarget } from './modifiers.mjs';
 import { resolveRaceSkills } from './race.mjs';
 import { SKILL_CHANGE_TYPE } from '../effects/dcc-change.mjs';
 
-export const GEAR_SKILL_PACK = 'dungeon-crawler-carl-core-rulebook.skills';
+export const GEAR_SKILL_PACK = 'dungeon-crawler-carl-core-rulebook.gear';
 export const gearSkillTarget = (name, pack, sourceId, skillId) =>
   `gear-skill:${[name, pack, sourceId, skillId].map(encodeURIComponent).join(':')}`;
 const contents = collection => Array.from(collection?.contents ?? collection?.values?.() ?? []);

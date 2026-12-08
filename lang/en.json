@@ -14,10 +14,33 @@
       "attack": "Attack",
       "race": "Race",
       "class": "Class",
-      "achievement": "Achievement"
+      "achievement": "Achievement",
+      "lootBox": "Loot Box"
     }
   },
   "DCC": {
+    "LootBox": {
+      "Tier": {
+        "generic": "Generic",
+        "bronze": "Bronze",
+        "silver": "Silver",
+        "gold": "Gold",
+        "platinum": "Platinum",
+        "legendary": "Legendary",
+        "celestial": "Celestial"
+      },
+      "Contents": "Contents",
+      "Open": "Open Box",
+      "HiddenContents": "Contents are hidden until the box is opened.",
+      "GMContents": "Only the GM can prepare Loot Box contents.",
+      "CrawlerOnly": "Only the owning Crawler can open this Loot Box.",
+      "NoLongerOwned": "This Loot Box is no longer in the Crawler's inventory.",
+      "Empty": "This Loot Box has no contents. Ask the GM to prepare it before opening.",
+      "IncompleteGrant": "Not all contents could be granted. The Loot Box was not opened.",
+      "RemoveFailed": "The Loot Box could not be removed. Its contents will be rolled back.",
+      "RollbackFailed": "Loot Box opening failed and its contents could not be fully rolled back. Ask the GM to check the inventory before retrying.",
+      "Opened": "Opened {name}: added {count} Item(s) to {actor}."
+    },
     "Token": {
       "InvalidHealthBar": "Enter a valid Health Bar slot value.",
       "HealthBarMigrationFailed": "Could not update existing token Health Bars. See the console; the migration will retry next time the world opens."
@@ -134,6 +157,9 @@
     },
     "Item": {
       "FIELDS": {
+        "tier": {
+          "label": "Loot Box Tier"
+        },
         "description": {
           "label": "Description"
         },
@@ -204,7 +230,7 @@
         },
         "accessory": {
           "label": "Accessory",
-          "hint": "Listed under Accessories while worn."
+          "hint": "Listed under Accessories while worn or held."
         },
         "gunnerSlot": {
           "label": "Gunner Slot",
@@ -278,6 +304,14 @@
     },
     "ItemSheet": {
       "Attack": "Attack",
+      "EditAttack": "Edit Attack",
+      "CreateAttack": "Create Attack",
+      "WeaponAttackDefaultsHint": "These defaults are copied to a linked Attack when the Weapon is added to an Actor.",
+      "WeaponAttackOwnedHint": "Edit the linked Attack to change this Weapon's attack on this Actor.",
+      "SpellAttackDefaultsHint": "These defaults are copied to a linked Attack when this attack Spell is added to an Actor.",
+      "SpellAttackOwnedHint": "Edit the linked Attack to change this Spell's attack on this Actor. Its Rank follows the Spell.",
+      "AttackUnavailable": "This Item has no linked Attack.",
+      "WeaponSkillMissing": "The Weapon's Attack was created at Rank 0 because the Skill \"{skill}\" is not on this Actor. Select its primary Skill on the Attack sheet.",
       "Inventory": "Inventory",
       "VehicleWeapon": "Vehicle Weapon",
       "VehicleAttack": "Vehicle Attack",
@@ -325,9 +359,9 @@
       "DeleteContent": "Delete Content",
       "ContentName": "Item name",
       "UnlinkContent": "Unlink Item",
-      "DropContent": "Optional: drop an Item here to link it. Unlinked names create Gear Items when claimed.",
-      "NoContents": "No reward contents added.",
-      "InvalidContent": "Only Items other than Achievements, Races and Classes can be linked as rewards.",
+      "DropContent": "Optional: drop an Item here to link it. Unlinked names create Gear Items when collected.",
+      "NoContents": "No contents added.",
+      "InvalidContent": "Only Items other than Achievements, Races and Classes can be added as contents.",
       "ClaimRewards": "Claim Rewards",
       "RewardsClaimed": "Claimed",
       "RewardsClaimedNotice": "Added {count} reward Item(s) to {name}.",
@@ -832,8 +866,17 @@
       "Label": "⚠ Unresolved modifiers:",
       "Tooltip": "These modifiers target nothing on this actor and were not applied."
     },
+    "SlotGroup": {
+      "Stored": "Stored",
+      "Worn": "Worn",
+      "Held": "Held"
+    },
     "Slot": {
       "pack": "Pack",
+      "held": "Held",
+      "twoHands": "Two-Hands",
+      "leftHand": "Left Hand",
+      "rightHand": "Right Hand",
       "head": "Head",
       "torso": "Torso",
       "arms": "Arms",
@@ -851,13 +894,13 @@
       "AccessoryCount": "{n}/{cap}",
       "DollSlot": "{slot}: {name}",
       "SlotConflict": "Another item fills this slot on the paper doll",
-      "NoAccessories": "No accessories. Tick Accessory on a worn item.",
+      "NoAccessories": "No accessories. Tick Accessory on a worn or held item.",
       "NoItems": "No gear or weapons.",
       "Quantity": "Qty",
       "Slot": "Slot",
       "Active": "Active",
       "Accessory": "Acc",
-      "AccessoryTooltip": "Accessory: listed under Accessories while the item is worn"
+      "AccessoryTooltip": "Accessory: listed under Accessories while the item is worn or held"
     },
     "Hotlist": {
       "Label": "Hotlist",

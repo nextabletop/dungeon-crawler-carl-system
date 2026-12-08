@@ -3,7 +3,8 @@ import { normName } from './items.mjs';
 
 const LINKABLE_TYPES = new Set(['attack', 'gear', 'skill', 'spell', 'weapon']);
 const RANK_SOURCE_TYPES = new Set(['skill', 'spell']);
-const GRANT_SOURCE_TYPES = new Set([...RANK_SOURCE_TYPES, 'gear']);
+const GRANT_SOURCE_TYPES = new Set([...RANK_SOURCE_TYPES, 'gear', 'weapon']);
+const pendingGrants = new WeakMap();
 
 const itemArray = items => Array.from(items?.contents ?? items ?? []);
 const itemId = item => item?.id ?? item?._id ?? '';
@@ -64,7 +65,7 @@ export function damageEffectMatches(effect, skill) {
     && Boolean(target) && target === normName(skill.name);
 }
 
-/** The mutually linked Attack granted by a Skill, Spell, or Gear source, if one exists. */
+/** The mutually linked Attack granted by a Skill, Spell, Gear, or Weapon source. */
 export function grantedAttack(source, items) {
   if (!GRANT_SOURCE_TYPES.has(source?.type)) return null;
   return itemLinkState(source, items).resolved.find(item => item.type === 'attack') ?? null;
@@ -126,9 +127,20 @@ export async function repairOwnedItemLinks(actor) {
   return updates;
 }
 
-/** Create and link the one Attack granted by an owned Skill, Spell, or configured Gear. */
+/** Create and link one Attack, sharing concurrent requests for the same source. */
 export async function createGrantedAttack(source) {
-  if (!GRANT_SOURCE_TYPES.has(source?.type)) throw new Error('Only a Skill, Spell, or Gear can grant an Attack.');
+  if (!GRANT_SOURCE_TYPES.has(source?.type)) throw new Error('Only a Skill, Spell, Gear, or Weapon can grant an Attack.');
+  if (pendingGrants.has(source)) return pendingGrants.get(source);
+  const pending = createAndLinkAttack(source);
+  pendingGrants.set(source, pending);
+  try {
+    return await pending;
+  } finally {
+    pendingGrants.delete(source);
+  }
+}
+
+async function createAndLinkAttack(source) {
   const actor = source.parent;
   if (!actor?.items || typeof actor.createEmbeddedDocuments !== 'function') {
     throw new Error('An Item must be owned by an Actor before it can grant an Attack.');
@@ -142,26 +154,40 @@ export async function createGrantedAttack(source) {
     throw new Error(`Invalid Attack defaults for Gear "${source.name}".`);
   }
   const defaults = gearAttack ?? source.system?.attackDefaults;
+  const weapon = source.type === 'weapon';
+  const skillName = weapon ? (defaults?.skillName ?? '').trim() : '';
+  const skill = weapon && skillName
+    ? itemArray(actor.items).find(item => item.type === 'skill' && normName(item.name) === normName(skillName))
+    : null;
   const [attack] = await actor.createEmbeddedDocuments('Item', [{
     type: 'attack',
     name: source.name,
-    img: source.type === 'spell' ? DEFAULT_ITEM_ICONS.spell : DEFAULT_ITEM_ICONS.attack,
+    img: DEFAULT_ITEM_ICONS.attack,
     system: {
-      stat: source.type === 'gear' || (source.type === 'skill' && source.system?.checkType === 'passive')
-        ? '' : (source.system?.stat ?? 'strength'),
+      stat: weapon ? (defaults?.stat ?? 'strength')
+        : (source.type === 'gear' || (source.type === 'skill' && source.system?.checkType === 'passive')
+          ? '' : (source.system?.stat ?? 'strength')),
       ...(source.type === 'gear' ? { mobToHitNone: true } : {}),
       rank: Number(source.system?.rank) || 0,
-      primarySkillId: source.type === 'gear' ? '' : source.id,
+      primarySkillId: weapon ? (skill?.id ?? '') : (source.type === 'gear' ? '' : source.id),
       die: defaults?.die ?? '',
       damageStat: defaults?.damageStat ?? '',
       damageBonus: defaults?.damageBonus ?? 0,
       damageType: defaults?.damageType ?? '',
-      range: gearAttack?.range ?? source.system?.range ?? '',
+      range: weapon ? (defaults?.range ?? '') : (gearAttack?.range ?? source.system?.range ?? ''),
       description: source.system?.description ?? '',
     },
   }]);
   if (!attack) throw new Error(`Could not create the Attack granted by "${source.name}".`);
-  await setAttackSource(attack, source.id);
+  try {
+    await setAttackSource(attack, source.id);
+  } catch (error) {
+    await attack.delete({ dccLinkedCascade: true });
+    throw error;
+  }
+  if (weapon && skillName && !skill) {
+    ui.notifications.warn(game.i18n.format('DCC.ItemSheet.WeaponSkillMissing', { skill: skillName }));
+  }
   return attack;
 }
 

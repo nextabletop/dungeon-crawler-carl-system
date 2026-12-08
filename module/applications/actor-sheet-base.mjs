@@ -95,7 +95,7 @@ export default class DCCActorSheetBase extends HandlebarsApplicationMixin(foundr
   static RICH_TEXT_PARTS = {};
 
   /** Item types this sheet's actor may own (default: every item type). Subclasses narrow it. */
-  static ALLOWED_ITEM_TYPES = Object.keys(itemModels).filter(type => !['race', 'class', 'achievement'].includes(type));
+  static ALLOWED_ITEM_TYPES = Object.keys(itemModels).filter(type => !['race', 'class', 'achievement', 'lootBox'].includes(type));
 
   /** In-flight inline item updates (each settles without rejecting); see _settleInlineEdits. */
   #inlineEdits = new Set();
@@ -420,7 +420,9 @@ export default class DCCActorSheetBase extends HandlebarsApplicationMixin(foundr
     const value = inlineFieldValue(control);
     // Blank / non-numeric number: restore the rendered value, write nothing.
     if (value === undefined) return DCCActorSheetBase.#restoreControl(control);
-    const pending = item.update({ [edit.field]: value }).catch((err) => {
+    const pending = item.update({ [edit.field]: value }).then((updated) => {
+      if (!updated) DCCActorSheetBase.#restoreControl(control);
+    }).catch((err) => {
       DCCActorSheetBase.#restoreControl(control);
       ui.notifications.error(err, { console: true });
     });

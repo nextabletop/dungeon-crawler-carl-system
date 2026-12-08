@@ -46,7 +46,7 @@ function actorWith(...initial) {
 const options = (selection, packs = new Map()) => ({
   choose: async () => selection, packs, canEdit: () => true,
 });
-const sourcePack = name => new Map([['dungeon-crawler-carl-core-rulebook.skills', {
+const sourcePack = name => new Map([['dungeon-crawler-carl-core-rulebook.gear', {
   documentName: 'Item',
   getIndex: async () => [{ _id: 'source', type: 'skill', name }],
   getDocument: async () => ({

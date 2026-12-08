@@ -950,6 +950,7 @@ body.theme-dark .dcc:is(.sheet, .dcc-app):not(.theme-light),
 /* Each list is its own container: Skills / Spells / Vehicle Weapons switch to two-line rows when the
    list itself is too narrow (see "Narrow item lists" below), whatever sheet or column it sits in. */
 .dcc:is(.sheet.actor, .sheet.item, .sheet.effect, .dcc-app) .dcc-ilist { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; container: ilist / inline-size; }
+.dcc.sheet.actor .dcc-ilist { margin-left: -8px; padding-left: 12px; }
 .dcc:is(.sheet.actor, .sheet.item, .sheet.effect, .dcc-app) .dcc-ihead,
 .dcc:is(.sheet.actor, .sheet.item, .sheet.effect, .dcc-app) .dcc-irow {
   display: grid;
@@ -997,18 +998,16 @@ body.theme-dark .dcc:is(.sheet, .dcc-app):not(.theme-light),
 .dcc.sheet.actor .dcc-skill-summary-field { overflow-wrap: anywhere; }
 .dcc.sheet.actor .dcc-skill-summary-field strong { color: var(--d-ink); }
 .dcc.sheet.actor .dcc-row-name {
-  --dcc-row-caret-width: 12px;
+  --dcc-row-caret-width: 10px;
+  position: relative;
   display: flex;
   align-items: center;
   gap: 4px;
   min-width: 0;
 }
-.dcc.sheet.actor .dcc-ilist:not(.dcc-ilist--vehicle) .dcc-row-name:not(:has(> .dcc-row-caret))::before {
-  content: "";
-  flex: 0 0 var(--dcc-row-caret-width);
-}
 .dcc.sheet.actor .dcc-row-caret {
-  flex: none;
+  position: absolute;
+  left: calc(-1 * var(--dcc-row-caret-width) - 4px);
   width: var(--dcc-row-caret-width);
   min-width: var(--dcc-row-caret-width);
   height: auto;
@@ -1020,7 +1019,7 @@ body.theme-dark .dcc:is(.sheet, .dcc-app):not(.theme-light),
   color: var(--d-ink);
   cursor: pointer;
 }
-.dcc.sheet.actor .dcc-row-caret:focus-visible { outline: 2px solid var(--d-accent); outline-offset: 1px; }
+.dcc.sheet.actor .dcc-row-caret:focus-visible { outline: 2px solid var(--d-accent); outline-offset: -2px; }
 .dcc.sheet.actor .dcc-row-details:not([hidden]) {
   grid-column: 1 / -1;
   display: flex;
@@ -1204,7 +1203,8 @@ body.theme-dark .dcc:is(.sheet, .dcc-app):not(.theme-light),
     ".    head  ."
     "arms torso hands"
     ".    legs  ."
-    ".    feet  .";
+    ".    feet  ."
+    "leftHand . rightHand";
   gap: 5px;
 }
 .dcc.sheet.actor .dcc-doll-slot--head { grid-area: head; }
@@ -1213,6 +1213,8 @@ body.theme-dark .dcc:is(.sheet, .dcc-app):not(.theme-light),
 .dcc.sheet.actor .dcc-doll-slot--hands { grid-area: hands; }
 .dcc.sheet.actor .dcc-doll-slot--legs { grid-area: legs; }
 .dcc.sheet.actor .dcc-doll-slot--feet { grid-area: feet; }
+.dcc.sheet.actor .dcc-doll-slot--leftHand { grid-area: leftHand; }
+.dcc.sheet.actor .dcc-doll-slot--rightHand { grid-area: rightHand; }
 .dcc.sheet.actor .dcc-doll-slot {
   display: flex;
   flex-direction: column;

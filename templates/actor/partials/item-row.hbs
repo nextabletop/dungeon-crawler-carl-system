@@ -28,6 +28,10 @@
     <button type="button" class="icon fa-solid fa-flask" id="{{@root.rootId}}-{{id}}{{idSuffix}}-use" data-action="useSkillPotion"
             data-tooltip aria-label="{{localize 'DCC.SkillPotion.Use'}}"></button>
     {{/if}}{{/if}}
+    {{#if isLootBox}}{{#if @root.editable}}
+    <button type="button" class="icon fa-solid fa-box-open" id="{{@root.rootId}}-{{id}}{{idSuffix}}-open" data-action="openLootBox"
+            data-tooltip aria-label="{{localize 'DCC.LootBox.Open'}}"></button>
+    {{/if}}{{/if}}
   </span>
   {{/if}}
   {{> @partial-block}}

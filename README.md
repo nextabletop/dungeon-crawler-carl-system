@@ -1,6 +1,10 @@
+<p align="center">
+  <img src="assets/logo.png" alt="A Character sheet's Combat tab" width="520" />
+</p>
+
 # Dungeon Crawler Carl Foundry VTT system
 
-An official Foundry VTT **v14** game system. System id: `dungeon-crawler-carl`
+An official ![Foundry VTT v14](https://img.shields.io/badge/foundry-v14-green) game system. System id: `dungeon-crawler-carl`
 
 Actor types: **Crawler** (`pc`), **Mob** (`mob`), and **Vehicle / Mount** (`vehicle`). Item types: weapon, skill, spell, gear, attack, race, class.
 
@@ -11,5 +15,3 @@ On Crawler sheets, select the **Hotlist** header to hide or show its shortcuts. 
 In Foundry's **Game Systems** tab, choose **Install System** and enter this manifest URL:
 
 `https://raw.githubusercontent.com/nextabletop/dungeon-crawler-carl-system/main/system.json`
-
-Releases publish an installable ZIP automatically when a version tag matching `system.json` is pushed (for example, `v0.1.0`). The first release must be published before Foundry can download the system.

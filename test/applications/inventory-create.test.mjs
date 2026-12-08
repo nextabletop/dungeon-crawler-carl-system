@@ -668,8 +668,8 @@ describe.each([['Crawler', PcSheet], ['Mob', MobSheet]])('%s combined Skill and 
   };
 
   it.each([
-    ['skill', 'icons/svg/book.svg'],
-    ['spell', 'icons/svg/daze.svg'],
+    ['skill', 'icons/sundries/books/book-simple-brown.webp'],
+    ['spell', 'icons/magic/symbols/runes-star-orange.webp'],
   ])('creates and opens a separate %s Item', async (type, img) => {
     const sheet = makeSheet();
     const render = vi.fn();
@@ -744,7 +744,7 @@ describe('Crawler inventory item creation', () => {
     expect(template).not.toContain('inv-add-weapon');
   });
 
-  it.each(['gear', 'weapon'])('creates and opens the selected %s item', async type => {
+  it.each(['gear', 'weapon', 'lootBox'])('creates and opens the selected %s item', async type => {
     const sheet = makeSheet();
     const render = vi.fn();
     sheet.document.createEmbeddedDocuments.mockResolvedValue([{ sheet: { render } }]);
@@ -752,14 +752,16 @@ describe('Crawler inventory item creation', () => {
     await chooseItem.call(sheet);
     expect(foundry.applications.api.DialogV2.wait).toHaveBeenCalledOnce();
     const dialog = foundry.applications.api.DialogV2.wait.mock.calls[0][0];
-    expect(dialog.buttons.map(button => button.action)).toEqual(['gear', 'weapon', 'cancel']);
-    expect(dialog.buttons.map(button => button.label)).toEqual(['TYPES.Item.gear', 'TYPES.Item.weapon', 'DCC.Inventory.Cancel']);
+    expect(dialog.buttons.map(button => button.action)).toEqual(['gear', 'weapon', 'lootBox', 'cancel']);
+    expect(dialog.buttons.map(button => button.label)).toEqual(['TYPES.Item.gear', 'TYPES.Item.weapon', 'TYPES.Item.lootBox', 'DCC.Inventory.Cancel']);
     expect(dialog.modal).toBe(true);
     expect(dialog.rejectClose).toBe(false);
     expect(sheet.document.createEmbeddedDocuments).toHaveBeenCalledWith('Item', [{
       type,
       name: 'DCC.Items.New',
-      ...(type === 'gear' ? { img: 'icons/svg/chest.svg' } : {}),
+      ...(type === 'gear' ? { img: 'icons/containers/bags/pouch-simple-brown.webp' } : {}),
+      ...(type === 'weapon' ? { img: 'icons/weapons/swords/sword-guard-worn-purple.webp' } : {}),
+      ...(type === 'lootBox' ? { img: 'icons/containers/chest/chest-reinforced-steel-brown.webp' } : {}),
     }]);
     expect(render).toHaveBeenCalledWith(true);
   });
@@ -815,7 +817,7 @@ describe('Crawler inventory item creation', () => {
     expect(sheet.document.createEmbeddedDocuments).toHaveBeenCalledWith('Item', [{
       type: 'attack',
       name: 'DCC.Items.New',
-      img: 'icons/svg/combat.svg',
+      img: 'icons/weapons/swords/swords-short.webp',
     }]);
     expect(render).toHaveBeenCalledWith(true);
     sheet.document.createEmbeddedDocuments.mockClear();
@@ -824,9 +826,11 @@ describe('Crawler inventory item creation', () => {
   });
 
   it.each([
-    ['skill', 'icons/svg/book.svg'],
-    ['spell', 'icons/svg/daze.svg'],
-    ['gear', 'icons/svg/chest.svg'],
+    ['skill', 'icons/sundries/books/book-simple-brown.webp'],
+    ['spell', 'icons/magic/symbols/runes-star-orange.webp'],
+    ['weapon', 'icons/weapons/swords/sword-guard-worn-purple.webp'],
+    ['gear', 'icons/containers/bags/pouch-simple-brown.webp'],
+    ['lootBox', 'icons/containers/chest/chest-reinforced-steel-brown.webp'],
   ])('uses the default %s icon for shared item creation', async (type, img) => {
     const sheet = makeSheet();
     sheet.document.createEmbeddedDocuments.mockResolvedValue([{ sheet: { render: vi.fn() } }]);

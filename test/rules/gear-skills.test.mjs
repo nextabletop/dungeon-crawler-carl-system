@@ -95,11 +95,11 @@ afterEach(() => {
 });
 
 describe('temporary Skills from gear', () => {
-  it('creates any named Skill, applies its bonus, and preserves edits when gear becomes inactive', async () => {
+  it.each(['hands', 'held', 'leftHand', 'rightHand', 'twoHands'])('creates a Skill from %s gear, applies its bonus, and preserves edits when inactive', async slot => {
     const change = { key: 'Starship Axe', type: 'skill', value: '+1', phase: 'initial' };
     const effect = { id: 'effect', transfer: true, disabled: false, system: { changes: [change] } };
     const gear = new DCCItem({ id: 'gear', name: 'Rope', type: 'gear',
-      system: { slot: 'hands', active: false }, effects: [effect] });
+      system: { slot, active: false }, effects: [effect] });
     const actor = makeActor(gear);
     await syncGearSkills(actor, new Map());
     const skill = actor.items.contents.find(item => item.type === 'skill');
@@ -116,7 +116,7 @@ describe('temporary Skills from gear', () => {
     gear.system.active = true;
     await syncGearSkills(actor, new Map());
     expect(actor.items.has(skill.id)).toBe(false);
-    gear.system.slot = 'hands';
+    gear.system.slot = slot;
     await syncGearSkills(actor, new Map());
     expect(actor.items.get(skill.id).system.stat).toBe('strength');
     expect(actor.items.get(skill.id).system.rank).toBe(0);
@@ -160,6 +160,33 @@ describe('temporary Skills from gear', () => {
     await syncGearSkills(actor, packs);
     expect(game.items.fromCompendium).toHaveBeenCalledOnce();
     expect(actor.items.contents.find(item => item.type === 'skill').name).toBe('Climbing');
+  });
+
+  it('prefers the Core Items Skill over same-named Spells and Starter Set Skills', async () => {
+    const core = {
+      collection: 'dungeon-crawler-carl-core-rulebook.gear', documentName: 'Item',
+      getIndex: vi.fn(async () => [
+        { _id: 'core-skill', name: 'Climbing', type: 'skill' },
+        { _id: 'core-spell', name: 'Climbing', type: 'spell' },
+      ]),
+      getDocument: vi.fn(async () => ({
+        name: 'Climbing', type: 'skill', data: {
+          name: 'Climbing', type: 'skill', system: { rank: 0, stat: 'dexterity', linkedItemIds: [] },
+        },
+      })),
+    };
+    const starter = {
+      collection: 'dungeon-crawler-carl-starter-set.gear', documentName: 'Item',
+      getIndex: vi.fn(async () => [{ _id: 'starter-skill', name: 'Climbing', type: 'skill' }]),
+      getDocument: vi.fn(),
+    };
+    const gear = new DCCItem({ id: 'gear', name: 'Gear', type: 'gear', system: { slot: 'hands' },
+      effects: [{ transfer: true, system: { changes: [{ key: 'Climbing', type: 'skill', value: '1' }] } }] });
+    const actor = makeActor(gear);
+    await syncGearSkills(actor, new Map([[core.collection, core], [starter.collection, starter]]));
+    expect(core.getDocument).toHaveBeenCalledWith('core-skill');
+    expect(starter.getDocument).not.toHaveBeenCalled();
+    expect(actor.items.contents.find(item => item.type === 'skill').system.stat).toBe('dexterity');
   });
 
   it('warns and creates an editable blank Skill when matching world definitions are ambiguous', async () => {

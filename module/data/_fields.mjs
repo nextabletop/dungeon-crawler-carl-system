@@ -28,5 +28,10 @@ export const bool = (initial = false) => new foundry.data.fields.BooleanField({
 /** An HTMLField. */
 export const html = () => new foundry.data.fields.HTMLField({ required: true, blank: true });
 
+/** Named container contents with optional Item links. */
+export const itemContents = () => new foundry.data.fields.ArrayField(new foundry.data.fields.SchemaField({
+  name: str(), uuid: str(),
+}), { required: true, nullable: false, initial: [] });
+
 /** A `{ value, max }` integer pair (healthPoints, mana). */
 export const pool = () => new foundry.data.fields.SchemaField({ value: int(0), max: int(0) });

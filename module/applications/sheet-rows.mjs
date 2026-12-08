@@ -2,8 +2,8 @@
 // inline item-edit plumbing. PURE (no Foundry globals) so they are unit-tested
 // directly; the sheets call them from _prepareContext / _onChangeForm.
 
-import { SYSTEM_ID, STATS, GEAR_SLOTS, ITEM_SLOTS, HOTLIST_CAP, ACCESSORY_CAP, DEFAULT_ITEM_ICONS } from '../config.mjs';
-import { buildGear, buildAccessories } from '../rules/inventory.mjs';
+import { SYSTEM_ID, STATS, GEAR_SLOTS, HAND_SLOTS, ITEM_SLOT_OPTIONS, HOTLIST_CAP, ACCESSORY_CAP, DEFAULT_ITEM_ICONS } from '../config.mjs';
+import { buildGear, buildAccessories, inventorySlots, isItemActive } from '../rules/inventory.mjs';
 import { describeChange } from '../effects/dcc-change.mjs';
 import { levelUpBlocker } from '../rules/advancement.mjs';
 import { UNLINKED, floorEndBlocked, floorEndsAvailable, isRosterPc, undoFloorEndBlockers } from '../rules/gm-screen.mjs';
@@ -87,7 +87,6 @@ const attackRow = (item, items, stats) => {
   const d = item.system.derived ?? {};
   const source = attackSource(item, items);
   const primarySkill = attackPrimarySkill(item, items);
-  const magical = source?.type === 'spell' || primarySkill?.type === 'spell';
   const damageEffects = items.filter(candidate => damageEffectMatches(candidate, primarySkill)
     && (candidate.system.derived?.rankEffective ?? candidate.system.rank) > 0);
   const range = String(item.system.range ?? '').trim();
@@ -95,7 +94,7 @@ const attackRow = (item, items, stats) => {
   return {
     id: item.id,
     name: item.name,
-    img: magical && (!item.img || item.img === DEFAULT_ITEM_ICONS.attack) ? DEFAULT_ITEM_ICONS.spell : item.img,
+    img: item.img || DEFAULT_ITEM_ICONS.attack,
     isSpell: source?.type === 'spell',
     skillName: primarySkill?.name ?? '',
     skillMissing: Boolean(d.primarySkillMissing),
@@ -275,27 +274,28 @@ export const buffRows = (effects = [], items = []) => {
 // ── Inventory tab + hotlist ──
 
 /**
- * An inventory row (gear or weapon). Inline controls read the stored source
+ * An inventory row. Inline controls read the stored source
  * values; `accessory` exists on gear only. `slotConflict`: worn in a slot the
  * paper doll shows another item in (it still counts as active — see buildGear).
  */
-const inventoryRow = (item, occupants) => {
+const inventoryRow = (item, occupants, slot) => {
   const src = item.system._source ?? item.system;
-  const worn = GEAR_SLOTS.includes(src.slot);
+  const worn = isItemActive(item);
   const notes = htmlToText(src.description);
   const row = {
     id: item.id,
     name: item.name,
     img: item.img,
     isWeapon: item.type === 'weapon',
+    isLootBox: item.type === 'lootBox',
     isSkillPotion: item.type === 'gear' && item.flags?.['dungeon-crawler-carl']?.skillPotion?.rankBonus != null,
-    quantity: src.quantity,
-    slot: src.slot,
+    quantity: item.type === 'lootBox' ? 1 : src.quantity,
+    slot: item.type === 'lootBox' ? 'pack' : slot,
     onHotlist: src.onHotlist,
     notes,
     hasDetails: Boolean(notes),
     worn,
-    slotConflict: worn && (occupants[src.slot]?.id !== item.id),
+    slotConflict: GEAR_SLOTS.includes(src.slot) && (occupants[src.slot]?.id !== item.id),
   };
   if (item.type === 'gear') row.accessory = src.accessory;
   return row;
@@ -303,18 +303,19 @@ const inventoryRow = (item, occupants) => {
 
 /**
  * Inventory tab context from `actor.itemTypes`:
- * `inventory` (gear then weapons, each in sort order), `gearSlots` (the paper
+ * `inventory` (gear, weapons, then loot boxes, each in sort order), `gearSlots` (the paper
  * doll: every gear slot with its first occupant, or null — see buildGear; gear
  * therefore wins a slot shared with a weapon) and `accessories` (active
  * accessory items, capped at ACCESSORY_CAP — see buildAccessories).
  */
-export const inventoryView = ({ gear = [], weapon = [] } = {}) => {
-  const items = [...[...gear].sort(bySort), ...[...weapon].sort(bySort)];
+export const inventoryView = ({ gear = [], weapon = [], lootBox = [] } = {}) => {
+  const items = [...[...gear].sort(bySort), ...[...weapon].sort(bySort), ...[...lootBox].sort(bySort)];
   const occupants = buildGear(items);
+  const slots = inventorySlots(items);
   return {
-    slotOptions: Object.fromEntries(ITEM_SLOTS.map(slot => [slot, `DCC.Slot.${slot}`])),
-    inventory: items.map(item => inventoryRow(item, occupants)),
-    gearSlots: GEAR_SLOTS.map(slot => ({ slot, label: `DCC.Slot.${slot}`, item: occupants[slot] })),
+    slotOptions: ITEM_SLOT_OPTIONS,
+    inventory: items.map(item => inventoryRow(item, occupants, slots.get(item.id))),
+    gearSlots: [...GEAR_SLOTS, ...HAND_SLOTS].map(slot => ({ slot, label: `DCC.Slot.${slot}`, item: occupants[slot] })),
     accessories: buildAccessories(items, ACCESSORY_CAP),
   };
 };
@@ -448,7 +449,7 @@ export const undoFloorView = (seq, rows, editable) => {
 const WRITE_ATTRS = ['name', 'data-field', 'data-crew-role'];
 
 /** Sheet actions a viewer may use without changing a document. */
-export const VIEW_ONLY_ACTIONS = Object.freeze(new Set(['editItem', 'editEffect', 'openCrew', 'openCrewing', 'toggleRowDetails']));
+export const VIEW_ONLY_ACTIONS = Object.freeze(new Set(['editItem', 'editEffect', 'editGrantedAttack', 'openCrew', 'openCrewing', 'toggleRowDetails']));
 
 /**
  * Is `el` an allow-listed view-only control? It must carry `data-view-only`,

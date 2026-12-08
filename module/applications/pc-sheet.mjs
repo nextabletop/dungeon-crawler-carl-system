@@ -8,6 +8,7 @@ import { chooseUntrainedSkill } from './skill-choices.mjs';
 import { chooseRollOptions } from './roll-options.mjs';
 import { isPassiveCheck } from '../rules/items.mjs';
 import { attackSource } from '../rules/item-links.mjs';
+import { openLootBox } from '../rules/loot-boxes.mjs';
 
 /**
  * Bio tab rich-text fields (HTMLFields on the pc / creature model), in display
@@ -50,6 +51,7 @@ export default class PcSheet extends DCCCreatureSheet {
     position: { width: 720, height: 900 },
     actions: {
       createInventoryItem: PcSheet.#onCreateInventoryItem,
+      openLootBox: PcSheet.#onOpenLootBox,
       rollUntrainedSkill: PcSheet.#onRollUntrainedSkill,
       useHotlist: PcSheet.#onUseHotlist,
       advancementEndSession: PcSheet.#onAdvancementEndSession,
@@ -59,8 +61,8 @@ export default class PcSheet extends DCCCreatureSheet {
     },
   };
 
-  /** Crawlers may also own Achievement Items (dropped from the sidebar or a compendium). */
-  static ALLOWED_ITEM_TYPES = [...DCCCreatureSheet.ALLOWED_ITEM_TYPES, 'achievement'];
+  /** Crawlers may also own Achievements and Loot Boxes. */
+  static ALLOWED_ITEM_TYPES = [...DCCCreatureSheet.ALLOWED_ITEM_TYPES, 'achievement', 'lootBox'];
 
   static RICH_TEXT_PARTS = { bio: BIO_FIELDS };
 
@@ -201,6 +203,7 @@ export default class PcSheet extends DCCCreatureSheet {
       buttons: [
         { action: 'gear', label: game.i18n.localize('TYPES.Item.gear') },
         { action: 'weapon', label: game.i18n.localize('TYPES.Item.weapon') },
+        { action: 'lootBox', label: game.i18n.localize('TYPES.Item.lootBox') },
         { action: 'cancel', label: game.i18n.localize('DCC.Inventory.Cancel') },
       ],
       classes: [...APP_CLASSES],
@@ -208,7 +211,7 @@ export default class PcSheet extends DCCCreatureSheet {
       modal: true,
     });
     if (type === null || type === 'cancel') return;
-    if (type !== 'gear' && type !== 'weapon') throw new Error(`Unexpected inventory item type: ${type}`);
+    if (!['gear', 'weapon', 'lootBox'].includes(type)) throw new Error(`Unexpected inventory item type: ${type}`);
     await this._createOwnedItem(type);
   }));
 
@@ -228,6 +231,15 @@ export default class PcSheet extends DCCCreatureSheet {
   /** @this {PcSheet} */
   static async #onCreateInventoryItem() {
     await this.#createInventoryItem();
+  }
+
+  static async #onOpenLootBox(_event, target) {
+    await runGuarded(async () => {
+      if (!this.isEditable || !(await this._flushForm())) return;
+      const item = this._itemFromTarget(target);
+      if (!item) throw new Error(game.i18n.localize('DCC.LootBox.NoLongerOwned'));
+      await openLootBox(item);
+    });
   }
 
   /**

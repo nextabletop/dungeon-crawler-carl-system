@@ -39,7 +39,8 @@ function actorWith(...items) {
       created.img = data.img;
       created.parent = actor;
       created.delete = vi.fn(async () => {
-        actor.items.contents = actor.items.contents.filter(candidate => candidate !== created);
+        const index = items.indexOf(created);
+        if (index >= 0) items.splice(index, 1);
       });
       actor.items.contents.push(created);
       return [created];
@@ -158,6 +159,72 @@ describe('Attack source links', () => {
 });
 
 describe('granted Attacks', () => {
+  it('creates a Weapon Attack with structured defaults and the owned Skill rank', async () => {
+    const defaults = {
+      skillName: ' bow ', stat: 'dexterity', die: '1d6', damageStat: 'strength',
+      damageBonus: 1, damageType: 'Piercing', range: '100 feet',
+    };
+    const source = new DCCItem({
+      id: 'weapon', type: 'weapon', name: 'Bow',
+      system: { linkedItemIds: [], attackDefaults: defaults },
+    });
+    const skill = item('bow-skill', 'skill', [], { rank: 4 });
+    skill.name = 'Bow';
+    const actor = actorWith(source, skill);
+    await source._onCreate({}, {}, undefined);
+    const attack = grantedAttack(source, actor.items.contents);
+    expect(attack.system).toMatchObject({
+      stat: 'dexterity', die: '1d6', damageStat: 'strength', damageBonus: 1,
+      damageType: 'Piercing', range: '100 feet', primarySkillId: skill.id,
+    });
+    expect(attackSource(attack, actor.items.contents)).toBe(source);
+    expect(effectiveAttackRank(attack, actor.items.contents)).toBe(4);
+    attack.system.die = '2d6';
+    source.system.attackDefaults.die = '1d8';
+    expect(await createGrantedAttack(source)).toBe(attack);
+    expect(attack.system.die).toBe('2d6');
+  });
+
+  it('warns when a Weapon Skill is missing and still creates an editable Rank 0 Attack', async () => {
+    const source = item('weapon', 'weapon', [], { attackDefaults: { skillName: 'Bow', die: '1d6' } });
+    const actor = actorWith(source);
+    const ui = globalThis.ui;
+    const warn = vi.fn();
+    globalThis.ui = { notifications: { warn } };
+    try {
+      const attack = await createGrantedAttack(source);
+      expect(effectiveAttackRank(attack, actor.items.contents)).toBe(0);
+      expect(attack.system.primarySkillId).toBe('');
+      expect(warn).toHaveBeenCalledWith('DCC.ItemSheet.WeaponSkillMissing');
+    } finally {
+      globalThis.ui = ui;
+    }
+  });
+
+  it('shares concurrent creation for one Weapon but gives separate Weapon copies their own Attacks', async () => {
+    const first = item('first', 'weapon');
+    const second = item('second', 'weapon');
+    first.name = second.name = 'Bow';
+    const actor = actorWith(first, second);
+    const [attack, duplicate, other] = await Promise.all([
+      createGrantedAttack(first), createGrantedAttack(first), createGrantedAttack(second),
+    ]);
+    expect(duplicate).toBe(attack);
+    expect(other).not.toBe(attack);
+    expect(attackSource(attack, actor.items.contents)).toBe(first);
+    expect(attackSource(other, actor.items.contents)).toBe(second);
+    expect(actor.createEmbeddedDocuments).toHaveBeenCalledTimes(2);
+  });
+
+  it('removes a newly created Attack if linking fails and permits a retry', async () => {
+    const source = item('weapon', 'weapon');
+    const actor = actorWith(source);
+    actor.updateEmbeddedDocuments.mockRejectedValueOnce(new Error('Link failed'));
+    await expect(createGrantedAttack(source)).rejects.toThrow('Link failed');
+    expect(actor.items.contents).toEqual([source]);
+    expect(await createGrantedAttack(source)).toBe(grantedAttack(source, actor.items.contents));
+  });
+
   it.each([
     ['Stick of Good Goblin Dynamite', '2d6', '5ft Blast radius +5ft Splash'],
     ['Stick of Basic Dynamite', '1d6', '0ft Blast radius +5ft Splash'],
@@ -215,7 +282,7 @@ describe('granted Attacks', () => {
     expect(actor.createEmbeddedDocuments).toHaveBeenCalledWith('Item', [{
       type: 'attack',
       name: 'Magic Missile',
-      img: 'icons/svg/daze.svg',
+      img: 'icons/weapons/swords/swords-short.webp',
       system: {
         stat: 'intelligence', rank: 3, primarySkillId: 'spell',
         die: '', damageStat: '', damageBonus: 0, damageType: '', range: '', description: '',
@@ -291,7 +358,7 @@ describe('granted Attacks', () => {
       ...defaults, stat: 'intelligence', rank: 2, primarySkillId: source.id,
       range: source.system.range, description,
     });
-    expect(attack.img).toBe('icons/svg/daze.svg');
+    expect(attack.img).toBe('icons/weapons/swords/swords-short.webp');
     attack.system.die = '2d4';
     source.system.attackDefaults = { ...defaults, die: '1d8' };
     expect(await createGrantedAttack(source)).toBe(attack);
@@ -299,7 +366,7 @@ describe('granted Attacks', () => {
     expect(actor.createEmbeddedDocuments).toHaveBeenCalledTimes(1);
   });
 
-  it.each(['skill', 'spell'])('does not copy edited Attack damage back to its granting %s', async type => {
+  it.each(['skill', 'spell', 'weapon'])('does not copy edited Attack damage back to its granting %s', async type => {
     const defaults = { die: '1d6', damageStat: 'strength', damageBonus: 0, damageType: 'Slashing' };
     const source = new DCCItem({
       id: 'source', type,
@@ -326,6 +393,25 @@ describe('granted Attacks', () => {
 });
 
 describe('DCCItem linked deletion', () => {
+  it.each(['weapon', 'spell'])('deletes the Attack when its %s is removed', async type => {
+    const source = new DCCItem({ id: 'source', type, system: { linkedItemIds: ['attack'] } });
+    const attack = item('attack', 'attack', ['source']);
+    const actor = actorWith(source, attack);
+    await source._preDelete({}, {});
+    expect(actor.deleteEmbeddedDocuments).toHaveBeenCalledWith('Item', ['attack'], { dccLinkedCascade: true });
+  });
+
+  it.each(['weapon', 'spell'])('unlinks but preserves the %s when only its Attack is deleted', async type => {
+    const source = item('source', type, ['attack'], { isAttack: true });
+    const attack = new DCCItem({ id: 'attack', type: 'attack', system: { linkedItemIds: ['source'] } });
+    const actor = actorWith(source, attack);
+    await attack._preDelete({}, {});
+    expect(source.system.linkedItemIds).toEqual([]);
+    expect(attack.system.linkedItemIds).toEqual([]);
+    expect(actor.deleteEmbeddedDocuments).not.toHaveBeenCalled();
+    if (type === 'spell') expect(source.system.isAttack).toBe(false);
+  });
+
   it('creates a granted Attack when an attack-marked Skill/Spell is dropped on an Actor', async () => {
     const source = new DCCItem({
       id: 'source',

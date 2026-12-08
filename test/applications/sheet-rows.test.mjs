@@ -738,18 +738,18 @@ describe('sheetItemLists', () => {
     expect(attack).toContain('data-action="deleteSkillUse"');
     expect(list).toContain('data-skill-use-index="{{index}}"');
   });
-  it('uses the Spell default for magical Attack rows without replacing custom artwork', () => {
+  it('uses Attack artwork for magical and physical Attacks without replacing custom artwork', () => {
     const { attacks } = sheetItemLists({
       attack: [
-        { ...it_('a', 'attack', 'Magic Missile', 0, { linkedItemIds: ['s'] }), img: 'icons/svg/combat.svg' },
+        { ...it_('a', 'attack', 'Magic Missile', 0, { linkedItemIds: ['s'] }), img: 'icons/weapons/swords/swords-short.webp' },
         { ...it_('b', 'attack', 'Custom', 1, { primarySkillId: 's' }), img: 'custom.svg' },
-        { ...it_('c', 'attack', 'Primary Spell', 2, { primarySkillId: 's' }), img: 'icons/svg/combat.svg' },
-        { ...it_('d', 'attack', 'Physical', 3), img: 'icons/svg/combat.svg' },
+        { ...it_('c', 'attack', 'Primary Spell', 2, { primarySkillId: 's' }), img: 'icons/weapons/swords/swords-short.webp' },
+        { ...it_('d', 'attack', 'Physical', 3), img: 'icons/weapons/swords/swords-short.webp' },
       ],
       spell: [it_('s', 'spell', 'Magic Missile', 0, { linkedItemIds: ['a'] })],
     });
     expect(attacks.map(row => row.img)).toEqual([
-      'icons/svg/daze.svg', 'custom.svg', 'icons/svg/daze.svg', 'icons/svg/combat.svg',
+      'icons/weapons/swords/swords-short.webp', 'custom.svg', 'icons/weapons/swords/swords-short.webp', 'icons/weapons/swords/swords-short.webp',
     ]);
     const list = readFileSync(new URL('../../templates/actor/partials/attack-list.hbs', import.meta.url), 'utf8');
     expect(list).not.toContain('fa-wand-sparkles');
@@ -1180,6 +1180,19 @@ describe('inventoryView', () => {
   const itemRowTemplate = readFileSync(new URL('../../templates/actor/partials/item-row.hbs', import.meta.url), 'utf8');
   const itemSheet = readFileSync(new URL('../../module/applications/item-sheet.mjs', import.meta.url), 'utf8');
   const css = readFileSync(new URL('../../styles/system.css', import.meta.url), 'utf8');
+  it('groups Stored, Worn, and Held options and displays legacy Held items in distinct hands', () => {
+    const held = inventoryView({
+      gear: [item('g', 'gear', 'Held Charm', 0, { slot: 'held', accessory: true })],
+      weapon: [item('w', 'weapon', 'Bow', 0, { slot: 'held' })],
+    });
+    expect([...new Set(held.slotOptions.map(option => option.group))])
+      .toEqual(['DCC.SlotGroup.Stored', 'DCC.SlotGroup.Worn', 'DCC.SlotGroup.Held']);
+    expect(held.slotOptions.filter(option => option.group === 'DCC.SlotGroup.Held').map(option => option.value))
+      .toEqual(['twoHands', 'leftHand', 'rightHand']);
+    expect(held.inventory.map(row => [row.slot, row.worn, row.slotConflict]))
+      .toEqual([['rightHand', true, false], ['leftHand', true, false]]);
+    expect(held.accessories).toEqual([{ id: 'g', name: 'Held Charm' }]);
+  });
   const view = inventoryView({
     gear: [
       item('g2', 'gear', 'Ring', 200, { quantity: 1, slot: 'pack', active: true, accessory: true, onHotlist: false, description: '<p>Triggers after Evade.</p>' }),
@@ -1189,6 +1202,17 @@ describe('inventoryView', () => {
     ],
     weapon: [item('w1', 'weapon', 'Gauntlet', 0, { quantity: 2, slot: 'hands', active: false, onHotlist: true })],
   });
+  it('includes Loot Boxes as individual Pack items, without equipping or exposing contents', () => {
+    const box = item('box', 'lootBox', 'Silver Earth Box', 1, {
+      tier: 'silver', contents: [{ name: 'Secret reward' }],
+    });
+    const result = inventoryView({ lootBox: [box] });
+    expect(result.inventory[0]).toMatchObject({ isLootBox: true, quantity: 1, slot: 'pack', worn: false });
+    expect(result.inventory[0]).not.toHaveProperty('contents');
+    expect(result.gearSlots.every(slot => slot.item === null)).toBe(true);
+    expect(result.accessories).toEqual([]);
+  });
+
   it('inventory: gear then weapons, each in sort order', () => {
     expect(view.inventory.map(r => r.id)).toEqual(['g1', 'g2', 'g3', 'g4', 'w1']);
   });
@@ -1224,7 +1248,7 @@ describe('inventoryView', () => {
     }
   });
   it('paper doll: every gear slot in order, the first item (gear before weapons) per slot', () => {
-    expect(view.gearSlots.map(s => s.slot)).toEqual(['head', 'torso', 'arms', 'hands', 'legs', 'feet']);
+    expect(view.gearSlots.map(s => s.slot)).toEqual(['head', 'torso', 'arms', 'hands', 'legs', 'feet', 'rightHand', 'leftHand']);
     expect(view.gearSlots[0]).toEqual({ slot: 'head', label: 'DCC.Slot.head', item: { id: 'g1', name: 'Helm' } });
     expect(view.gearSlots[1].item).toBeNull();
     expect(view.gearSlots[3].item).toEqual({ id: 'w1', name: 'Gauntlet' });
@@ -1580,9 +1604,9 @@ describe('isViewOnlyControl / enableViewOnlyControls', () => {
   const root = (...els) => ({ querySelectorAll: sel => (sel === '[data-view-only]' ? els.filter(e => e.hasAttribute('data-view-only')) : []) });
 
   it('the allow-list permits view-only actions', () => {
-    expect([...VIEW_ONLY_ACTIONS].sort()).toEqual(['editEffect', 'editItem', 'openCrew', 'openCrewing', 'toggleRowDetails']);
+    expect([...VIEW_ONLY_ACTIONS].sort()).toEqual(['editEffect', 'editGrantedAttack', 'editItem', 'openCrew', 'openCrewing', 'toggleRowDetails']);
   });
-  it.each(['editItem', 'editEffect', 'openCrew', 'openCrewing'])('a marked %s button qualifies', (action) => {
+  it.each(['editItem', 'editEffect', 'editGrantedAttack', 'openCrew', 'openCrewing'])('a marked %s button qualifies', (action) => {
     expect(isViewOnlyControl(marked({ action }))).toBe(true);
   });
   it('a marked crew quick-roll select qualifies', () => {

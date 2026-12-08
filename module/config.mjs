@@ -1,16 +1,35 @@
 export const SYSTEM_ID = 'dungeon-crawler-carl';
 export const DEFAULT_ITEM_ICONS = Object.freeze({
-  attack: 'icons/svg/combat.svg',
-  skill: 'icons/svg/book.svg',
-  spell: 'icons/svg/daze.svg',
-  gear: 'icons/svg/chest.svg',
+  attack: 'icons/weapons/swords/swords-short.webp',
+  weapon: 'icons/weapons/swords/sword-guard-worn-purple.webp',
+  skill: 'icons/sundries/books/book-simple-brown.webp',
+  spell: 'icons/magic/symbols/runes-star-orange.webp',
+  gear: 'icons/containers/bags/pouch-simple-brown.webp',
+  lootBox: 'icons/containers/chest/chest-reinforced-steel-brown.webp',
   achievement: 'icons/sundries/flags/banner-yellow.webp',
+});
+export const LOOT_BOX_TIERS = ['', 'bronze', 'silver', 'gold', 'platinum', 'legendary', 'celestial'];
+export const LOOT_BOX_IMAGES = Object.freeze({
+  bronze: 'loot_box_-_bronze_andrea_tentori_montalto.png',
+  silver: 'loot_box_-_silver_andrea_tentori_montalto.png',
+  gold: 'loot_box_-_gold_andrea_tentori_montalto_closed.png',
+  platinum: 'loot_box_-_platinum_andrea_tentori_montalto.png',
+  legendary: 'loot_box_-_legendary_andrea_tentori_montalto.png',
+  celestial: 'celestial_box.png',
 });
 export const STATS = ['strength', 'intelligence', 'constitution', 'dexterity', 'charisma'];
 /** Roll-data short keys for stat mods (@str .. @cha); see CreatureModel#rollShortcuts. */
 export const ROLL_ABBR = { strength: 'str', intelligence: 'int', constitution: 'con', dexterity: 'dex', charisma: 'cha' };
 export const GEAR_SLOTS = ['head', 'torso', 'arms', 'hands', 'legs', 'feet'];
-export const ITEM_SLOTS = ['pack', ...GEAR_SLOTS];
+export const HAND_SLOTS = ['rightHand', 'leftHand'];
+export const HELD_SLOTS = ['twoHands', 'leftHand', 'rightHand'];
+export const ITEM_SLOT_OPTIONS = [
+  { value: 'pack', label: 'DCC.Slot.pack', group: 'DCC.SlotGroup.Stored' },
+  ...GEAR_SLOTS.map(value => ({ value, label: `DCC.Slot.${value}`, group: 'DCC.SlotGroup.Worn' })),
+  ...HELD_SLOTS.map(value => ({ value, label: `DCC.Slot.${value}`, group: 'DCC.SlotGroup.Held' })),
+];
+// Keep the former generic Held value readable until an owned Item is assigned a hand.
+export const ITEM_SLOTS = [...ITEM_SLOT_OPTIONS.map(option => option.value), 'held'];
 export const CHECK_TYPES = ['opposed', 'unopposed', 'evade', 'passive'];
 export const FIELD_TARGETS = [...STATS, 'damage_resistance', 'evade', 'move', 'step', 'mana'];
 export const ITEM_ASPECTS = { attack: ['to_hit', 'damage'], skill: ['rank', 'mana_cost'], spell: ['rank', 'mana_cost'] };

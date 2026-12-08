@@ -1,7 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 foundry.applications.api = { HandlebarsApplicationMixin: base => base };
-foundry.applications.sheets = { ItemSheet: class { async _onRender() {} } };
+foundry.applications.sheets = { ItemSheet: class {
+  async _onRender() {}
+  async _prepareContext() { return { editable: this.isEditable }; }
+} };
 const { default: ItemSheet } = await import('../../module/applications/item-sheet.mjs');
 const { default: DCCItem } = await import('../../module/documents/item.mjs');
 const actions = ItemSheet.DEFAULT_OPTIONS.actions;
@@ -21,14 +24,102 @@ const makeSheet = (contents = []) => {
 
 afterEach(() => vi.unstubAllGlobals());
 
+describe.each(['weapon', 'spell'])('%s Attack controls', type => {
+  it.each([true, false])('opens the actual linked Attack without creating a duplicate (editable: %s)', async editable => {
+    const sheet = makeSheet();
+    sheet.isEditable = editable;
+    sheet.render = vi.fn();
+    Object.assign(sheet.document, {
+      id: 'source', type, system: { isAttack: true, linkedItemIds: ['attack'] },
+    });
+    const attack = {
+      id: 'attack', type: 'attack', system: { linkedItemIds: ['source'] },
+      sheet: { render: vi.fn() },
+    };
+    const createEmbeddedDocuments = vi.fn();
+    sheet.document.parent = { items: { contents: [sheet.document, attack] }, createEmbeddedDocuments };
+    await actions.editGrantedAttack.call(sheet);
+    expect(attack.sheet.render).toHaveBeenCalledWith({ force: true });
+    expect(createEmbeddedDocuments).not.toHaveBeenCalled();
+    expect(sheet._flushItemForm).toHaveBeenCalledTimes(editable ? 1 : 0);
+  });
+
+  it('does not create an Attack through a read-only source sheet', async () => {
+    const sheet = makeSheet();
+    sheet.isEditable = false;
+    Object.assign(sheet.document, { id: 'source', type, system: { isAttack: true, linkedItemIds: [] } });
+    const createEmbeddedDocuments = vi.fn();
+    sheet.document.parent = { items: { contents: [sheet.document] }, createEmbeddedDocuments };
+    const error = vi.fn();
+    vi.stubGlobal('ui', { notifications: { error } });
+    await actions.editGrantedAttack.call(sheet);
+    expect(createEmbeddedDocuments).not.toHaveBeenCalled();
+    expect(error).toHaveBeenCalledOnce();
+  });
+});
+
+describe('Non-attack Spell controls', () => {
+  it.each([true, false])('does not create an Attack for a non-attack Spell (editable: %s)', async editable => {
+    const sheet = makeSheet();
+    sheet.isEditable = editable;
+    Object.assign(sheet.document, { type: 'spell', system: { isAttack: false } });
+    const createEmbeddedDocuments = vi.fn();
+    sheet.document.parent = { items: { contents: [sheet.document] }, createEmbeddedDocuments };
+    await actions.editGrantedAttack.call(sheet);
+    expect(createEmbeddedDocuments).not.toHaveBeenCalled();
+  });
+
+  it('does not recreate an Attack when flushing the form disables Is Attack', async () => {
+    const sheet = makeSheet();
+    Object.assign(sheet.document, { type: 'spell', system: { isAttack: true } });
+    const createEmbeddedDocuments = vi.fn();
+    sheet.document.parent = { items: { contents: [sheet.document] }, createEmbeddedDocuments };
+    sheet._flushItemForm.mockImplementation(async () => {
+      sheet.document.system.isAttack = false;
+      return true;
+    });
+    await actions.editGrantedAttack.call(sheet);
+    expect(createEmbeddedDocuments).not.toHaveBeenCalled();
+  });
+});
+
 describe('Achievement reward contents', () => {
-  it('uses the gold flag as default artwork for Achievements without changing other Item defaults', () => {
+  it('uses the gold flag for Achievements and the brown pouch for Gear', () => {
     expect(DCCItem.getDefaultArtwork({ type: 'achievement' })).toEqual({
       img: 'icons/sundries/flags/banner-yellow.webp',
     });
-    expect(DCCItem.getDefaultArtwork({ type: 'gear' })).toEqual(
-      foundry.documents.Item.getDefaultArtwork({ type: 'gear' }),
-    );
+
+    expect(DCCItem.getDefaultArtwork({ type: 'gear' })).toEqual({
+      img: 'icons/containers/bags/pouch-simple-brown.webp',
+    });
+  });
+
+  it.each([true, false])('only prepares Loot Box contents and edit actions for a GM (%s)', async isGM => {
+    vi.stubGlobal('game', { ...game, user: { isGM } });
+    vi.stubGlobal('CONFIG', { ...CONFIG, Item: { typeLabels: { lootBox: 'TYPES.Item.lootBox' } } });
+    foundry.applications.ux = { TextEditor: { implementation: { enrichHTML: async text => text } } };
+    const sheet = makeSheet([{ name: 'Secret reward', uuid: '' }]);
+    sheet.document.type = 'lootBox';
+    sheet.document.system.schema = { fields: {} };
+    sheet.document.effects = { contents: [] };
+    sheet.document.getRollData = () => ({});
+    sheet.document.parent = { type: 'pc', isOwner: true };
+    const context = await sheet._prepareContext({});
+    expect(context.canSeeContents).toBe(isGM);
+    expect(context.canEditContents).toBe(isGM);
+    expect(context.rewardContents.map(row => row.name)).toEqual(isGM ? ['Secret reward'] : []);
+    expect(context.canOpenBox).toBe(true);
+    await actions.addRewardContent.call(sheet);
+    expect(sheet.document.update).toHaveBeenCalledTimes(isGM ? 1 : 0);
+  });
+
+  it.each([
+    ['attack', 'icons/weapons/swords/swords-short.webp'],
+    ['weapon', 'icons/weapons/swords/sword-guard-worn-purple.webp'],
+    ['skill', 'icons/sundries/books/book-simple-brown.webp'],
+    ['spell', 'icons/magic/symbols/runes-star-orange.webp'],
+  ])('uses the configured default artwork for newly created %s Items', (type, img) => {
+    expect(DCCItem.getDefaultArtwork({ type })).toEqual({ img });
   });
 
   it('adds a row that accepts a manual name without an Item link', async () => {
@@ -103,7 +194,7 @@ describe('Achievement reward contents', () => {
     vi.stubGlobal('ui', { notifications: { error: vi.fn(), info: vi.fn(), warn: vi.fn() } });
     await actions.claimRewards.call(sheet);
     expect(actor.createEmbeddedDocuments).toHaveBeenCalledWith('Item', [
-      { name: 'Pink glitter', type: 'gear', img: 'icons/svg/chest.svg' },
+      { name: 'Pink glitter', type: 'gear', img: 'icons/containers/bags/pouch-simple-brown.webp' },
       linkedData,
     ]);
     expect(sheet.document.update).toHaveBeenCalledWith({ 'system.claimed': true });
@@ -118,7 +209,7 @@ describe('Achievement reward contents', () => {
     vi.stubGlobal('ui', { notifications: { error: vi.fn(), info: vi.fn(), warn: vi.fn() } });
     await actions.claimRewards.call(sheet);
     expect(sheet.document.parent.createEmbeddedDocuments).toHaveBeenCalledWith('Item', [
-      { name: 'A bucket of pink glitter', type: 'gear', img: 'icons/svg/chest.svg' },
+      { name: 'A bucket of pink glitter', type: 'gear', img: 'icons/containers/bags/pouch-simple-brown.webp' },
     ]);
     expect(fromUuid).not.toHaveBeenCalled();
     expect(ui.notifications.error).not.toHaveBeenCalled();

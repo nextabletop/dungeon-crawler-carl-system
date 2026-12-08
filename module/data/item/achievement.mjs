@@ -1,5 +1,5 @@
 import BaseItemModel from './base-item.mjs';
-import { bool, html, str } from '../_fields.mjs';
+import { bool, html, str, itemContents } from '../_fields.mjs';
 
 /**
  * An Achievement (Core Rulebook Appendix 3): the announcement text, its
@@ -12,13 +12,10 @@ import { bool, html, str } from '../_fields.mjs';
  */
 export default class AchievementModel extends BaseItemModel {
   static defineSchema() {
-    const fields = foundry.data.fields;
     return {
       ...super.defineSchema(),
       reward: html(),
-      contents: new fields.ArrayField(new fields.SchemaField({ name: str(), uuid: str() }), {
-        required: true, nullable: false, initial: [],
-      }),
+      contents: itemContents(),
       claimed: bool(false),
       source: str(),
     };
