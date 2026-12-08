@@ -6,7 +6,9 @@
 
 An official ![Foundry VTT v14](https://img.shields.io/badge/foundry-v14-green) game system. System id: `dungeon-crawler-carl`
 
-Actor types: **Crawler** (`pc`), **Mob** (`mob`), and **Vehicle / Mount** (`vehicle`). Item types: weapon, skill, spell, gear, attack, race, class.
+Actor types: **Crawler** (`pc`), **Mob** (`mob`), and **Vehicle / Mount** (`vehicle`).
+
+Item types: weapon, skill, spell, gear, attack, race, class, loot box, and achievement.
 
 On Crawler sheets, select the **Hotlist** header to hide or show its shortcuts. The collapsed state is saved on the Crawler.
 
