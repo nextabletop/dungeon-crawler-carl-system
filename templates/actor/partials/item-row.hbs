@@ -21,6 +21,8 @@
     <span>{{name}}</span>
     {{#if temporary}}<i class="fa-solid fa-link" data-tooltip="{{localize 'DCC.Items.TemporaryGearSkill'}}" aria-label="{{localize 'DCC.Items.TemporaryGearSkill'}}"></i>{{/if}}
   </button>
+  {{#if skillMissing}}<i class="fa-solid fa-triangle-exclamation" data-tooltip="{{localize 'DCC.ItemSheet.MissingPrimarySkill'}}" aria-label="{{localize 'DCC.ItemSheet.MissingPrimarySkill'}}"></i>{{/if}}
+  {{#if weaponStored}}<span class="dcc-weapon-stored">{{localize "DCC.Items.WeaponStored"}}</span>{{/if}}
   </span>
   {{#if inventoryNotes}}
   <span class="dcc-icell dcc-inventory-use">

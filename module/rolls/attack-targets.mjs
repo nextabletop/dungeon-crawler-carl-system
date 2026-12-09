@@ -1,5 +1,25 @@
 import { checkDegree } from '../rules/check-options.mjs';
 
+/** Check Smush without exposing the Health Bar of an unobservable target. */
+export function smushEligibility(targets, rank, user = game.user) {
+  const selected = Array.from(targets ?? []);
+  if (selected.length !== 1) return 'target';
+  const token = selected[0];
+  const doc = token?.document;
+  const actor = token?.actor;
+  const modes = globalThis.CONST?.TOKEN_DISPLAY_MODES;
+  const secret = globalThis.CONST?.TOKEN_DISPOSITIONS?.SECRET;
+  const hidden = doc?.hidden || doc?.isSecret || (secret !== undefined && doc?.disposition === secret);
+  const barVisible = modes && [modes.ALWAYS, modes.HOVER].includes(doc?.displayBars)
+    && [doc?.bar1?.attribute, doc?.bar2?.attribute].includes('healthBar');
+  if (!actor || (!user.isGM && (hidden || token.visible === false || (!actor.isOwner && !barVisible)))) return 'unavailable';
+  const { healthBarDisplay, healthBarSlots } = actor.system ?? {};
+  if (!Number.isFinite(healthBarDisplay) || !Number.isFinite(healthBarSlots)
+    || healthBarSlots <= 0 || healthBarDisplay < 0 || healthBarDisplay > healthBarSlots) return 'unavailable';
+  const percent = rank >= 15 ? 40 : rank >= 5 ? 30 : 20;
+  return healthBarDisplay * 100 <= healthBarSlots * percent ? null : 'aboveThreshold';
+}
+
 /** Snapshot selected tokens before any asynchronous roll or document update. */
 export function snapshotAttackTargets(autoEvade) {
   const targets = Array.from(game.user.targets ?? []);

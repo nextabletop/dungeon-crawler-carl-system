@@ -47,6 +47,16 @@ describe('Crawler achievements', () => {
     expect(template).toContain('data-action="deleteItem"');
   });
 
+  it('shows independently editable Kill Record counts below Achievements', () => {
+    const template = readFileSync(new URL('../../templates/actor/pc/achievements.hbs', import.meta.url), 'utf8');
+    expect(template.indexOf('class="dcc-box dcc-kill-record"')).toBeGreaterThan(template.indexOf('class="dcc-achievements"'));
+    for (const field of ['bosses', 'crawlers', 'leaderboardCrawlers']) {
+      expect(template).toMatch(new RegExp(
+        `name="system\\.killRecord\\.${field}" value="{{systemSource\\.killRecord\\.${field}}}"\\s+min="0" step="1" {{disabled \\(not editable\\)}}`,
+      ));
+    }
+  });
+
   it('creates an owned Achievement Item via the shared create action', async () => {
     const sheet = makeSheet();
     const render = vi.fn();

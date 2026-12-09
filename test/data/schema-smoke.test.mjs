@@ -83,6 +83,17 @@ describe('actor schemas', () => {
     }
   });
 
+  it('stores independent nonnegative Kill Record counts only on Crawlers', () => {
+    const record = PcModel.defineSchema().killRecord.fields;
+    expect(Object.keys(record)).toEqual(['bosses', 'crawlers', 'leaderboardCrawlers']);
+    for (const field of Object.values(record)) {
+      expect(field.initial).toBe(0);
+      expect(field.options).toMatchObject({ integer: true, min: 0, nullable: false });
+    }
+    expect(keys(MobModel)).not.toContain('killRecord');
+    expect(keys(VehicleModel)).not.toContain('killRecord');
+  });
+
   it('MobModel extends creature and defaults Mob whispers off', () => {
     const k = keys(MobModel);
     expect(k).toEqual(expect.arrayContaining(keys(CreatureModel)));
@@ -178,7 +189,7 @@ describe('item schemas', () => {
 
   it('attack is the canonical offensive-action record', () => {
     expect(keys(AttackModel)).toEqual([
-      ...base, 'stat', 'rank', 'mobToHitBase', 'mobToHitNone', 'mobNoDamage', 'primarySkillId', 'damageEffectId', 'skillUses',
+      ...base, 'stat', 'rank', 'mobToHitBase', 'mobToHitNone', 'mobNoDamage', 'primarySkillId', 'pendingSkillName', 'damageEffectId', 'skillUses',
       'die', 'damageStat', 'damageBonus', 'damageType', 'range', 'gunnerSlot', 'skillName',
     ]);
     const schema = AttackModel.defineSchema();

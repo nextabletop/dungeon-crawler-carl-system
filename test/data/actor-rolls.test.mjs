@@ -247,6 +247,51 @@ describe('rollAttack', () => {
       expect(postCard).toHaveBeenCalledOnce();
     } finally { globalThis.ui = savedUi; }
   });
+
+  it('blocks Powerful Strike rolls when the base damage expression is unsupported', async () => {
+    const savedUi = globalThis.ui;
+    const warn = vi.fn();
+    globalThis.ui = { notifications: { warn } };
+    try {
+      const actor = makeActor();
+      const attack = own(actor, makeItem('attack', 'Foot Soldier', {}, {
+        toHit: 4, damageBase: 2, damageDice: '1d4 * 2', damageEffectFormulaInvalid: true,
+      }));
+      expect(await actor.rollAttack(attack)).toBeNull();
+      expect(await actor.rollAttack(attack, 'damage')).toBeNull();
+      expect(warn).toHaveBeenCalledWith('DCC.ItemSheet.InvalidPowerfulStrikeFormula');
+      expect(postCard).not.toHaveBeenCalled();
+    } finally { globalThis.ui = savedUi; }
+  });
+
+  it('requires an eligible target for both Smush attack and damage and uses the derived formula', async () => {
+    const savedTargets = game.user.targets;
+    const savedUi = globalThis.ui;
+    const warn = vi.fn();
+    globalThis.ui = { notifications: { warn } };
+    const target = { actor: { system: { healthBarDisplay: 2, healthBarSlots: 10 } }, document: {} };
+    try {
+      const actor = makeActor();
+      const attack = own(actor, makeItem('attack', 'Foot Soldier', {}, {
+        toHit: 4, damageBase: 2, damageDice: '1d4', damageFormula: '(1d4 + 2) * 2',
+        damageEffectMode: 'smush', damageEffectRank: 1, damageEffectName: 'Smush',
+      }));
+      game.user.targets = new Set();
+      expect(await actor.rollAttack(attack)).toBeNull();
+      expect(warn).toHaveBeenCalledWith('DCC.Smush.target');
+      game.user.targets.add(target);
+      await actor.rollAttack(attack);
+      await actor.rollAttack(attack, 'damage');
+      expect(postCard.mock.calls[1][2]).toEqual({ damage: '(1d4 + 2) * 2' });
+      target.actor.system.healthBarDisplay = 3;
+      expect(await actor.rollAttack(attack, 'damage')).toBeNull();
+      expect(warn).toHaveBeenLastCalledWith('DCC.Smush.aboveThreshold');
+      expect(postCard).toHaveBeenCalledTimes(2);
+    } finally {
+      game.user.targets = savedTargets;
+      globalThis.ui = savedUi;
+    }
+  });
   it('rolls a Crawler Mob attack bonus without adding Floor', async () => {
     const mob = new DCCActor({ type: 'mob', name: 'Carl', system: { mobCrawlerAttacks: true, floor: 3 } });
     const attack = own(mob, makeItem('attack', 'Foot Soldier', {}, { toHit: 10 }));

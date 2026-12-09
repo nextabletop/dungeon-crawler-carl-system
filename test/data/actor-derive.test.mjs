@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { STATS } from '../../module/config.mjs';
 import { CreatureModel, PcModel, MobModel, VehicleModel } from '../../module/data/actor/_module.mjs';
 import { WeaponModel } from '../../module/data/item/_module.mjs';
@@ -346,6 +347,20 @@ describe('DCCActor#getRollData', () => {
     expect(data.dex).toBe(1);
     expect(data.level).toBe(1);
     expect(data.floor).toBe(1);
+  });
+
+  it.each([['PC', PcModel], ['Mob', MobModel]])('uses enhanced Dexterity, not its modifier, for %s initiative', (_type, Model) => {
+    const model = new Model(pcSource({ stats: stats({ dexterity: 10 }) }));
+    model.parent = { items: [] };
+    model.prepareBaseData();
+    model._modifiers.push({ target: 'dexterity', value: '5' });
+    model.prepareDerivedData();
+    const rollData = DCCActor.prototype.getRollData.call({ system: model });
+    const entry = readFileSync(new URL('../../index.mjs', import.meta.url), 'utf8');
+    const formula = entry.match(/CONFIG\.Combat\.initiative\s*=\s*\{\s*formula:\s*'([^']+)'/)?.[1];
+    expect(formula).toBeDefined();
+    expect(rollData.stats.dexterity).toMatchObject({ base: 10, enhancement: 15, modifier: 4 });
+    expect(foundry.dice.Roll.replaceFormulaData(formula, rollData)).toBe('1d20 + 15');
   });
 });
 

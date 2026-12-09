@@ -28,7 +28,7 @@ Hooks.once('init', () => {
   Object.assign(CONFIG.Item.dataModels, itemModels);
   CONFIG.ActiveEffect.dataModels.base = DCCEffectModel;
   registerDccChangeType();
-  CONFIG.Combat.initiative = { formula: '1d20 + @stats.dexterity.modifier', decimals: 0 }; // TODO(rules): R20 sheet has no initiative; DEX mod is an assumption
+  CONFIG.Combat.initiative = { formula: '1d20 + @stats.dexterity.enhancement', decimals: 0 };
   const { DocumentSheetConfig } = foundry.applications.apps;
   const id = config.SYSTEM_ID;
   DocumentSheetConfig.registerSheet(foundry.documents.Actor, id, PcSheet, { types: ['pc'], makeDefault: true, label: 'DCC.Sheet.pc' });

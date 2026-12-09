@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import DCCItem from '../../module/documents/item.mjs';
 import {
   attackPrimarySkill,
+  attackSkillMissing,
   attackSource,
   createGrantedAttack,
   effectiveAttackRank,
@@ -195,10 +196,40 @@ describe('granted Attacks', () => {
       const attack = await createGrantedAttack(source);
       expect(effectiveAttackRank(attack, actor.items.contents)).toBe(0);
       expect(attack.system.primarySkillId).toBe('');
+      expect(attack.system.pendingSkillName).toBe('Bow');
+      expect(attackSkillMissing(attack, actor.items.contents)).toBe(true);
       expect(warn).toHaveBeenCalledWith('DCC.ItemSheet.WeaponSkillMissing');
     } finally {
       globalThis.ui = ui;
     }
+  });
+
+  it('keeps duplicate matching Skills unresolved rather than choosing an arbitrary one', async () => {
+    const weapon = item('weapon', 'weapon', [], { attackDefaults: { skillName: 'Bow' } });
+    const first = { ...item('one', 'skill'), name: 'Bow' };
+    const second = { ...item('two', 'skill'), name: 'bow' };
+    const actor = actorWith(weapon, first, second);
+    const warn = vi.fn();
+    vi.stubGlobal('ui', { notifications: { warn } });
+    try {
+      const attack = await createGrantedAttack(weapon);
+      expect(attack.system).toMatchObject({ primarySkillId: '', pendingSkillName: 'Bow' });
+      attack.system.rank = 8;
+      expect(effectiveAttackRank(attack, actor.items.contents)).toBe(0);
+      expect(warn).toHaveBeenCalledWith('DCC.ItemSheet.WeaponSkillAmbiguous');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('flags older unlinked Weapon Skills without changing a manually entered Attack rank', () => {
+    const weapon = item('weapon', 'weapon', ['attack'], { attackDefaults: { skillName: 'Bow' } });
+    const attack = item('attack', 'attack', ['weapon'], { rank: 3 });
+    const items = [weapon, attack];
+    expect(attackSkillMissing(attack, items)).toBe(true);
+    expect(effectiveAttackRank(attack, items)).toBe(3);
+    attack.system.pendingSkillName = '';
+    expect(attackSkillMissing(attack, items)).toBe(false);
   });
 
   it('shares concurrent creation for one Weapon but gives separate Weapon copies their own Attacks', async () => {

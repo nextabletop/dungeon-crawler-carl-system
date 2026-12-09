@@ -35,6 +35,8 @@
           <img class="dcc-mob-attack-icon" src="{{img}}" alt="" width="20" height="20">
           <span>{{name}}</span>
         </button>
+        {{#if skillMissing}}<i class="fa-solid fa-triangle-exclamation" data-tooltip="{{localize 'DCC.ItemSheet.MissingPrimarySkill'}}" aria-label="{{localize 'DCC.ItemSheet.MissingPrimarySkill'}}"></i>{{/if}}
+        {{#if weaponStored}}<span class="dcc-weapon-stored">{{localize "DCC.Items.WeaponStored"}}</span>{{/if}}
         </span>
         {{#if @root.system.mobCrawlerAttacks}}
         {{#if mobToHitNone}}<span class="dcc-mob-attack-to-hit">{{localize "DCC.None"}}</span>{{else}}

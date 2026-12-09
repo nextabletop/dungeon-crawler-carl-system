@@ -13,6 +13,11 @@ export default class PcModel extends CreatureModel {
       pronouns: str(),
       class: str(),
       crawlerNumber: str(),
+      killRecord: new fields.SchemaField({
+        bosses: int(0, { min: 0 }),
+        crawlers: int(0, { min: 0 }),
+        leaderboardCrawlers: int(0, { min: 0 }),
+      }),
       aiFavor: int(0),
       pcCombatEdit: bool(false),
       pcAbilitiesEdit: bool(false),

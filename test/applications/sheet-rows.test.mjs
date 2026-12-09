@@ -663,6 +663,19 @@ describe('sheetItemLists', () => {
   const it_ = (id, type, name, sort, system = {}, derived = {}) => ({
     id, type, name, img: `${id}.svg`, sort, system: { ...system, derived, _source: system },
   });
+  it('labels only linked packed Weapons and retains unresolved Skill warnings', () => {
+    const attack = it_('a', 'attack', 'Bow', 0, { linkedItemIds: ['w'], pendingSkillName: 'Archery' });
+    const weapon = it_('w', 'weapon', 'Bow', 0, { linkedItemIds: ['a'], slot: 'pack' });
+    const rows = () => sheetItemLists({ attack: [attack], weapon: [weapon] }).attacks;
+    expect(rows()[0]).toMatchObject({ weaponStored: true, skillMissing: true });
+    const pc = readFileSync(new URL('../../templates/actor/partials/item-row.hbs', import.meta.url), 'utf8');
+    const mob = readFileSync(new URL('../../templates/actor/partials/attack-list.hbs', import.meta.url), 'utf8');
+    expect(pc).toContain('{{#if weaponStored}}');
+    expect(mob).toContain('{{#if weaponStored}}');
+    weapon.system.slot = 'rightHand';
+    attack.system.pendingSkillName = '';
+    expect(rows()[0]).toMatchObject({ weaponStored: false, skillMissing: false });
+  });
   it('offers only trained, matching Damage Effects and retains a stale selection for correction', () => {
     const { attacks } = sheetItemLists({
       attack: [it_('a', 'attack', 'Punch', 0, { primarySkillId: 'p', damageEffectId: 'missing' }, { damageEffectInvalid: true })],

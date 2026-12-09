@@ -262,8 +262,11 @@
         },
         "damageEffectFor": {
           "label": "Damage Effect For",
-          "hint": "Name of the Attack Skill this Damage Effect can accompany.",
+          "hint": "Attack Skill names separated by semicolons.",
           "placeholder": "e.g. Pugilism"
+        },
+        "damageEffectMode": {
+          "label": "Damage Effect Calculation"
         },
         "range": {
           "label": "Range",
@@ -311,7 +314,12 @@
       "SpellAttackDefaultsHint": "These defaults are copied to a linked Attack when this attack Spell is added to an Actor.",
       "SpellAttackOwnedHint": "Edit the linked Attack to change this Spell's attack on this Actor. Its Rank follows the Spell.",
       "AttackUnavailable": "This Item has no linked Attack.",
-      "WeaponSkillMissing": "The Weapon's Attack was created at Rank 0 because the Skill \"{skill}\" is not on this Actor. Select its primary Skill on the Attack sheet.",
+      "WeaponSkillMissing": "The Weapon's Attack was created at Rank 0 because the Skill \"{skill}\" is not on this Actor. Select a Skill on the Weapon sheet.",
+      "WeaponSkillAmbiguous": "More than one owned Skill is named \"{skill}\". Select the intended Skill on the Weapon sheet.",
+      "WeaponSkillUnresolved": "The Weapon's Skill is missing or ambiguous. Select an owned Skill or None, then apply the selection.",
+      "PendingWeaponSkill": "Unresolved: {skill}",
+      "ApplyWeaponSkill": "Apply",
+      "WeaponSkillSearchHint": "Search available Skills or enter a custom Skill name. Matching occurs when the Weapon is added to an Actor.",
       "Inventory": "Inventory",
       "VehicleWeapon": "Vehicle Weapon",
       "VehicleAttack": "Vehicle Attack",
@@ -327,9 +335,15 @@
       "PrimarySkill": "Primary Skill",
       "PrimarySkillHint": "The Skill or Spell whose effective Rank this Attack uses. The Attack ability remains the default ability.",
       "DamageEffect": "Damage Effect",
+      "DamageEffectMode": {
+        "normal": "Additive",
+        "powerfulStrike": "Powerful Strike",
+        "smush": "Smush"
+      },
       "InvalidDamageEffect": "Missing, untrained, or incompatible Damage Effect",
+      "InvalidPowerfulStrikeFormula": "Powerful Strike requires additive dice and flat numbers in the base damage formula.",
       "RankDamageDice": "Rank Damage Dice",
-      "MissingPrimarySkill": "The selected primary Skill or Spell is missing. This Attack uses Rank 0.",
+      "MissingPrimarySkill": "The primary Skill or Spell is missing or unresolved. Select an owned Skill.",
       "MissingSkill": "The selected Skill or Spell is missing. This use rolls at Rank 0.",
       "MissingSkillOption": "Missing ({id})",
       "UseLabel": "Use Label",
@@ -460,6 +474,17 @@
       "Edit": "Edit Achievement",
       "Delete": "Delete Achievement",
       "Empty": "No achievements yet."
+    },
+    "KillRecord": {
+      "Title": "Kill Record",
+      "Bosses": "Boss Kills",
+      "Crawlers": "Crawler Kills",
+      "LeaderboardCrawlers": "Leaderboard Crawler Kills"
+    },
+    "Smush": {
+      "target": "Smush requires exactly one selected target.",
+      "unavailable": "The selected target's Health Bar cannot be verified.",
+      "aboveThreshold": "The selected target is above the Health Bar threshold for Smush."
     },
     "Header": {
       "Type": "Type",
@@ -632,6 +657,7 @@
       "Skills": "Skills",
       "SkillsAndSpells": "Skills & Spells",
       "TemporaryGearSkill": "Temporary Skill granted by active gear",
+      "WeaponStored": "Stored",
       "AddSkillOrSpell": "Add Skill / Spell",
       "ChooseSkillOrSpell": "Choose whether to create a Skill or a Spell.",
       "NoSkillsOrSpells": "No skills or spells.",

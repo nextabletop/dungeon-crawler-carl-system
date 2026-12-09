@@ -14,7 +14,7 @@ import { gmLinkFor } from '../gm-link.mjs';
 import { floorEndBlocked } from '../rules/gm-screen.mjs';
 import { checkTypeLabel, checkTypeOf, isPassiveCheck, normName } from '../rules/items.mjs';
 import { attackPrimarySkill, attackSource, grantedAttack } from '../rules/item-links.mjs';
-import { snapshotAttackTargets } from '../rolls/attack-targets.mjs';
+import { snapshotAttackTargets, smushEligibility } from '../rolls/attack-targets.mjs';
 import { mobTokenSize } from '../rules/token-size.mjs';
 import { validateCheckOptions } from '../rules/check-options.mjs';
 
@@ -225,6 +225,17 @@ export default class DCCActor extends foundry.documents.Actor {
       ui.notifications.warn(game.i18n.localize('DCC.ItemSheet.InvalidDamageEffect'));
       return null;
     }
+    if (rollData.damageEffectFormulaInvalid) {
+      ui.notifications.warn(game.i18n.localize('DCC.ItemSheet.InvalidPowerfulStrikeFormula'));
+      return null;
+    }
+    if (rollData.damageEffectMode === 'smush') {
+      const eligibility = smushEligibility(game.user.targets, rollData.damageEffectRank);
+      if (eligibility) {
+        ui.notifications.warn(game.i18n.localize(`DCC.Smush.${eligibility}`));
+        return null;
+      }
+    }
     if (this.type === 'mob' && which !== 'damage' && rollData.mobToHitNone) return null;
     if (which === 'damage' && rollData.noDamage) {
       ui.notifications.warn(game.i18n.format('DCC.Roll.NoDamageWarning', { name: item.name }));
@@ -246,7 +257,7 @@ export default class DCCActor extends foundry.documents.Actor {
       if (!Number.isFinite(rollData.damageBase)) return null;
       return postCard(this, {
         name, tag: game.i18n.localize('DCC.Roll.Damage'), type: item.system.damageType ?? '', ...extras,
-      }, { damage: damageFormula(rollData.damageDice, rollData.damageBase) }, cardOptions);
+      }, { damage: rollData.damageFormula ?? damageFormula(rollData.damageDice, rollData.damageBase) }, cardOptions);
     }
     const skill = hasSkillUse ? this.items.contents.find(candidate => candidate.id === use.skillId) : attackPrimarySkill(item, this.items);
     const skillId = hasSkillUse ? use.skillId : item.system.primarySkillId;

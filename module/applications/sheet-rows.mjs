@@ -9,7 +9,7 @@ import { levelUpBlocker } from '../rules/advancement.mjs';
 import { UNLINKED, floorEndBlocked, floorEndsAvailable, isRosterPc, undoFloorEndBlockers } from '../rules/gm-screen.mjs';
 import { crewRoleChoices, crewRoleKey } from '../rules/crew.mjs';
 import { htmlToText } from '../rules/card.mjs';
-import { attackPrimarySkill, attackSource, damageEffectMatches } from '../rules/item-links.mjs';
+import { attackPrimarySkill, attackSkillMissing, attackSource, damageEffectMatches } from '../rules/item-links.mjs';
 import { checkTypeOf } from '../rules/items.mjs';
 import { upgradeTierRows } from '../rules/upgrade-tiers.mjs';
 
@@ -97,7 +97,8 @@ const attackRow = (item, items, stats) => {
     img: item.img || DEFAULT_ITEM_ICONS.attack,
     isSpell: source?.type === 'spell',
     skillName: primarySkill?.name ?? '',
-    skillMissing: Boolean(d.primarySkillMissing),
+    skillMissing: attackSkillMissing(item, items),
+    weaponStored: source?.type === 'weapon' && source.system?.slot === 'pack',
     stat: statAbbr(item.system.stat),
     statModifier: stats[item.system.stat]?.modifier,
     rank: d.rank,

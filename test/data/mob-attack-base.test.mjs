@@ -23,6 +23,18 @@ describe('Mob Attack To-Hit base initialization', () => {
     expect(item.updateSource).toHaveBeenCalledWith({ 'system.mobToHitBase': 17 });
   });
 
+  describe('unresolved Attack Skills', () => {
+    it('clears the pending name when a different primary Skill is selected, but not on unrelated form submits', async () => {
+      const { model } = setup({ primarySkillId: '', pendingSkillName: 'Bow' }, 'pc');
+      const unchanged = { system: { primarySkillId: '', die: '1d6' } };
+      await model._preUpdate(unchanged, {}, {});
+      expect(unchanged.system).not.toHaveProperty('pendingSkillName');
+      const selected = { system: { primarySkillId: 'bow' } };
+      await model._preUpdate(selected, {}, {});
+      expect(selected.system.pendingSkillName).toBe('');
+    });
+  });
+
   it('uses the linked skill rank when creating a granted attack', async () => {
     const { actor, item, model } = setup({ primarySkillId: 's1' });
     actor.items.push({ id: 's1', type: 'skill', system: { rank: 3, derived: { rankEffective: 4 } } });

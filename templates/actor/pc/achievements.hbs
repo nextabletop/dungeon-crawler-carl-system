@@ -1,4 +1,4 @@
-<section class="tab dcc-tab {{tab.cssClass}}" data-group="primary" data-tab="achievements">
+<section class="tab dcc-tab dcc-achievements-tab {{tab.cssClass}}" data-group="primary" data-tab="achievements">
   <div class="dcc-box dcc-list">
     <div class="dcc-bar dcc-bar--list">
       <span>{{localize "DCC.Tab.achievements"}}</span>
@@ -45,5 +45,28 @@
       <li class="dcc-iempty">{{localize "DCC.Achievement.Empty"}}</li>
       {{/each}}
     </ul>
+  </div>
+  <div class="dcc-box dcc-kill-record">
+    <div class="dcc-bar">{{localize "DCC.KillRecord.Title"}}</div>
+    <div class="dcc-kill-record-grid">
+      <label class="dcc-kill-record-entry">
+        <img src="icons/magic/symbols/star-solid-gold.webp" alt="" width="32" height="32">
+        <span>{{localize "DCC.KillRecord.Bosses"}}</span>
+        <input type="number" name="system.killRecord.bosses" value="{{systemSource.killRecord.bosses}}"
+               min="0" step="1" {{disabled (not editable)}}>
+      </label>
+      <label class="dcc-kill-record-entry">
+        <img src="icons/commodities/bones/skull-hollow-worn-white.webp" alt="" width="32" height="32">
+        <span>{{localize "DCC.KillRecord.Crawlers"}}</span>
+        <input type="number" name="system.killRecord.crawlers" value="{{systemSource.killRecord.crawlers}}"
+               min="0" step="1" {{disabled (not editable)}}>
+      </label>
+      <label class="dcc-kill-record-entry dcc-kill-record-gold">
+        <img src="icons/commodities/bones/skull-hollow-worn-white.webp" alt="" width="32" height="32">
+        <span>{{localize "DCC.KillRecord.LeaderboardCrawlers"}}</span>
+        <input type="number" name="system.killRecord.leaderboardCrawlers" value="{{systemSource.killRecord.leaderboardCrawlers}}"
+               min="0" step="1" {{disabled (not editable)}}>
+      </label>
+    </div>
   </div>
 </section>

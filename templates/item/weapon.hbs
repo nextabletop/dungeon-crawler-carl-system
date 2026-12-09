@@ -16,6 +16,16 @@
     <div class="dcc-bar">{{localize "DCC.ItemSheet.Attack"}}</div>
     {{#if sourceAttack.linked}}
     <p class="hint">{{localize "DCC.ItemSheet.WeaponAttackOwnedHint"}}</p>
+    <div class="form-group">
+      <label for="{{rootId}}-weapon-skill">{{localize "DCC.ItemSheet.PrimarySkill"}}</label>
+      <div class="form-fields">
+        <select id="{{rootId}}-weapon-skill" data-weapon-skill>
+          {{selectOptions sourceAttack.skillOptions selected=sourceAttack.skillId}}
+        </select>
+        {{#if editable}}<button type="button" class="dcc-rollbtn" data-action="setWeaponSkill">{{localize "DCC.ItemSheet.ApplyWeaponSkill"}}</button>{{/if}}
+      </div>
+      {{#if sourceAttack.skillMissing}}<p class="notification warning">{{localize "DCC.ItemSheet.WeaponSkillUnresolved"}}</p>{{/if}}
+    </div>
     <div class="dcc-item-actions">
       <button type="button" class="dcc-rollbtn" data-action="editGrantedAttack" data-view-only>
         <i class="fa-solid fa-pen-to-square" inert></i> {{localize "DCC.ItemSheet.EditAttack"}}
@@ -24,7 +34,15 @@
     {{else}}
     <p class="hint">{{localize "DCC.ItemSheet.WeaponAttackDefaultsHint"}}</p>
     <div class="dcc-item-grid">
-      {{formGroup systemFields.attackDefaults.fields.skillName value=systemSource.attackDefaults.skillName label=(localize "DCC.ItemSheet.PrimarySkill") rootId=rootId}}
+      <div class="form-group">
+        <label for="{{rootId}}-weapon-skill-name">{{localize "DCC.ItemSheet.PrimarySkill"}}</label>
+        <div class="form-fields">
+          <input id="{{rootId}}-weapon-skill-name" type="text" name="system.attackDefaults.skillName"
+                 value="{{systemSource.attackDefaults.skillName}}" list="{{rootId}}-weapon-skill-list" autocomplete="off">
+          <datalist id="{{rootId}}-weapon-skill-list">{{#each sourceAttack.skillNames}}<option value="{{this}}"></option>{{/each}}</datalist>
+        </div>
+        <p class="hint">{{localize "DCC.ItemSheet.WeaponSkillSearchHint"}}</p>
+      </div>
       {{formGroup systemFields.attackDefaults.fields.stat value=systemSource.attackDefaults.stat label=(localize "DCC.Item.FIELDS.stat.label") options=selectOptions.attackStat rootId=rootId}}
       {{formGroup systemFields.attackDefaults.fields.die value=systemSource.attackDefaults.die label=(localize "DCC.Item.FIELDS.die.label") rootId=rootId}}
       {{formGroup systemFields.attackDefaults.fields.damageStat value=systemSource.attackDefaults.damageStat label=(localize "DCC.Item.FIELDS.damageStat.label") options=selectOptions.damageStat rootId=rootId}}

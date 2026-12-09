@@ -1007,6 +1007,7 @@ body.theme-dark .dcc:is(.sheet, .dcc-app):not(.theme-light),
   gap: 4px;
   min-width: 0;
 }
+.dcc.sheet.actor .dcc-weapon-stored { flex: none; font-size: 0.75em; color: var(--d-ink-dim); }
 .dcc.sheet.actor .dcc-row-caret {
   position: absolute;
   left: calc(-1 * var(--dcc-row-caret-width) - 4px);
@@ -1294,6 +1295,15 @@ body.theme-dark .dcc:is(.sheet, .dcc-app):not(.theme-light),
 .dcc.sheet.actor.pc .dcc-achievement-notes { margin: 4px 0 0; overflow-wrap: anywhere; }
 .dcc.sheet.actor.pc .dcc-achievement-notes:empty { display: none; }
 .dcc.sheet.actor.pc .dcc-achievement-reward { margin: 4px 0 0; overflow-wrap: anywhere; }
+.dcc.sheet.actor.pc .dcc-achievements-tab.active { display: flex; flex-direction: column; gap: 8px; }
+.dcc.sheet.actor.pc .dcc-achievements-tab > .dcc-box { flex: none; }
+.dcc.sheet.actor.pc .dcc-achievements-tab > .dcc-list { margin-top: 0; }
+.dcc.sheet.actor.pc .dcc-kill-record-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.dcc.sheet.actor.pc .dcc-kill-record-entry { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.dcc.sheet.actor.pc .dcc-kill-record-entry img { flex: none; width: 32px; height: 32px; border: 0; border-radius: 3px; }
+.dcc.sheet.actor.pc .dcc-kill-record-gold img { filter: sepia(1) saturate(3) brightness(1.05); }
+.dcc.sheet.actor.pc .dcc-kill-record-entry span { flex: 1; }
+.dcc.sheet.actor.pc .dcc-kill-record-entry input { flex: none; width: 48px; text-align: center; }
 
 /* Achievement Rewards (item sheet): content-link rows and their drop targets. */
 .dcc.sheet.item .dcc-reward-inventory { display: grid; gap: 8px; }

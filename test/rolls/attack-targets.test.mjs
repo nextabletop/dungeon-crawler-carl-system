@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { attackTargetOutcomes, snapshotAttackTargets } from '../../module/rolls/attack-targets.mjs';
+import { attackTargetOutcomes, snapshotAttackTargets, smushEligibility } from '../../module/rolls/attack-targets.mjs';
 
 const originalConst = globalThis.CONST;
 const originalTargets = game.user.targets;
@@ -38,6 +38,42 @@ describe('targeted attack outcomes', () => {
       { name: 'Crawler Mob', result: 'DCC.RollOptions.Degree.success' },
       { name: 'Unknown', result: 'DCC.TargetOutcome.Pending' },
     ]);
+  });
+
+  describe('Smush target eligibility', () => {
+    const visibleTarget = slots => token('Target', {
+      isOwner: false, system: { healthBarDisplay: slots, healthBarSlots: 10 },
+    }, { displayBars: CONST.TOKEN_DISPLAY_MODES.HOVER, bar1: { attribute: 'healthBar' } });
+
+    it.each([[1, 2], [4, 2], [5, 3], [14, 3], [15, 4]])(
+      'enforces the inclusive threshold at Rank %i', (rank, slots) => {
+        expect(smushEligibility([visibleTarget(slots)], rank, { isGM: false })).toBeNull();
+        expect(smushEligibility([visibleTarget(slots + 1)], rank, { isGM: false })).toBe('aboveThreshold');
+      },
+    );
+
+    it('requires exactly one target and does not reveal hidden or unavailable health', () => {
+      const target = visibleTarget(1);
+      expect(smushEligibility([], 1, { isGM: false })).toBe('target');
+      expect(smushEligibility([target, target], 1, { isGM: false })).toBe('target');
+      target.document.hidden = true;
+      expect(smushEligibility([target], 1, { isGM: false })).toBe('unavailable');
+      expect(smushEligibility([target], 1, { isGM: true })).toBeNull();
+      target.document.hidden = false;
+      target.document.displayBars = CONST.TOKEN_DISPLAY_MODES.OWNER;
+      expect(smushEligibility([target], 1, { isGM: false })).toBe('unavailable');
+      target.actor.isOwner = true;
+      expect(smushEligibility([target], 1, { isGM: false })).toBeNull();
+      target.actor.system.healthBarSlots = 0;
+      expect(smushEligibility([target], 1, { isGM: false })).toBe('unavailable');
+    });
+
+    it('compares exact fractions for differently sized Health Bars', () => {
+      const target = visibleTarget(1);
+      target.actor.system.healthBarSlots = 3;
+      expect(smushEligibility([target], 5, { isGM: false })).toBe('aboveThreshold');
+      expect(smushEligibility([target], 15, { isGM: false })).toBeNull();
+    });
   });
 
   it('applies manual Difficulty to every nonhidden target, including Crawlers and non-Evade checks', () => {

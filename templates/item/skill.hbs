@@ -14,6 +14,9 @@
       {{formGroup systemFields.class value=systemSource.class rootId=rootId}}
       {{#if (eq systemSource.checkType "passive")}}
       {{formGroup systemFields.damageEffectFor value=systemSource.damageEffectFor rootId=rootId}}
+      {{#if systemSource.damageEffectFor}}
+      {{formGroup systemFields.damageEffectMode value=systemSource.damageEffectMode options=selectOptions.damageEffectMode rootId=rootId}}
+      {{/if}}
       {{/if}}
     </div>
     <div class="dcc-item-grid">

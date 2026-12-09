@@ -58,11 +58,26 @@ export function attackPrimarySkill(attack, items) {
   return RANK_SOURCE_TYPES.has(source?.type) ? source : null;
 }
 
+/** Retain unresolved names on new Attacks and recognize older unlinked Weapon Attacks. */
+export function pendingWeaponSkillName(attack, items) {
+  const pending = attack?.system?.pendingSkillName;
+  if (pending != null) return pending;
+  if (attack?.system?.primarySkillId) return '';
+  const source = attackSource(attack, items);
+  return source?.type === 'weapon' ? String(source.system?.attackDefaults?.skillName ?? '').trim() : '';
+}
+
+/** An unresolved Weapon Skill name or a deleted primary Skill remains visible until resolved. */
+export function attackSkillMissing(attack, items) {
+  return Boolean(pendingWeaponSkillName(attack, items)
+    || (attack?.system?.primarySkillId && !attackPrimarySkill(attack, items)));
+}
+
 /** A Damage Effect explicitly declares the Attack Skill it can accompany. */
 export function damageEffectMatches(effect, skill) {
-  const target = normName(effect?.system?.damageEffectFor);
+  const targets = String(effect?.system?.damageEffectFor ?? '').split(';').map(normName).filter(Boolean);
   return effect?.type === 'skill' && skill?.type === 'skill'
-    && Boolean(target) && target === normName(skill.name);
+    && targets.includes(normName(skill.name));
 }
 
 /** The mutually linked Attack granted by a Skill, Spell, Gear, or Weapon source. */
@@ -74,7 +89,8 @@ export function grantedAttack(source, items) {
 /** A linked Skill/Spell supplies Rank one-way; otherwise the Attack keeps its own stored Rank. */
 export function effectiveAttackRank(attack, items) {
   const skill = attackPrimarySkill(attack, items);
-  if (!skill) return attack?.system?.primarySkillId ? 0 : (Number(attack?.system?.rank) || 0);
+  if (!skill) return attack?.system?.primarySkillId || attack?.system?.pendingSkillName
+    ? 0 : (Number(attack?.system?.rank) || 0);
   const effective = skill.system?.derived?.rankEffective;
   return Number.isFinite(effective) ? effective : (Number(skill.system?.rank) || 0);
 }
@@ -156,9 +172,10 @@ async function createAndLinkAttack(source) {
   const defaults = gearAttack ?? source.system?.attackDefaults;
   const weapon = source.type === 'weapon';
   const skillName = weapon ? (defaults?.skillName ?? '').trim() : '';
-  const skill = weapon && skillName
-    ? itemArray(actor.items).find(item => item.type === 'skill' && normName(item.name) === normName(skillName))
-    : null;
+  const skills = weapon && skillName
+    ? itemArray(actor.items).filter(item => item.type === 'skill' && normName(item.name) === normName(skillName))
+    : [];
+  const skill = skills.length === 1 ? skills[0] : null;
   const [attack] = await actor.createEmbeddedDocuments('Item', [{
     type: 'attack',
     name: source.name,
@@ -170,6 +187,7 @@ async function createAndLinkAttack(source) {
       ...(source.type === 'gear' ? { mobToHitNone: true } : {}),
       rank: Number(source.system?.rank) || 0,
       primarySkillId: weapon ? (skill?.id ?? '') : (source.type === 'gear' ? '' : source.id),
+      ...(weapon ? { pendingSkillName: skillName && !skill ? skillName : '' } : {}),
       die: defaults?.die ?? '',
       damageStat: defaults?.damageStat ?? '',
       damageBonus: defaults?.damageBonus ?? 0,
@@ -186,7 +204,10 @@ async function createAndLinkAttack(source) {
     throw error;
   }
   if (weapon && skillName && !skill) {
-    ui.notifications.warn(game.i18n.format('DCC.ItemSheet.WeaponSkillMissing', { skill: skillName }));
+    ui.notifications.warn(game.i18n.format(
+      skills.length > 1 ? 'DCC.ItemSheet.WeaponSkillAmbiguous' : 'DCC.ItemSheet.WeaponSkillMissing',
+      { skill: skillName },
+    ));
   }
   return attack;
 }

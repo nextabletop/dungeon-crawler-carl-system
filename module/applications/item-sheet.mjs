@@ -2,7 +2,8 @@ import { SYSTEM_ID, STATS, CHECK_TYPES, ITEM_SLOT_OPTIONS, GUNNER_SLOTS, APP_CLA
 import { itemModels } from '../data/item/_module.mjs';
 import { DCC_CHANGE_TYPE, describeChange } from '../effects/dcc-change.mjs';
 import { enableViewOnlyControls, isBlankHTML } from './sheet-rows.mjs';
-import { attackSource, createGrantedAttack, effectiveAttackRank, grantedAttack, itemLinkState } from '../rules/item-links.mjs';
+import { attackSkillMissing, attackSource, createGrantedAttack, effectiveAttackRank, grantedAttack, itemLinkState, pendingWeaponSkillName } from '../rules/item-links.mjs';
+import { compendiumSkills } from './skill-choices.mjs';
 import { legacyUpgradeConversion, needsOriginalUpgradeText, upgradeTierRows } from '../rules/upgrade-tiers.mjs';
 import { rewardContentUuids, unlinkedRewardItems, canClaimRewards, isClaimableContent } from '../rules/achievements.mjs';
 import { HTML_TEXT_MAX } from '../rules/card.mjs';
@@ -32,6 +33,9 @@ const OPTION_KEYS = Object.freeze({
   slot: ITEM_SLOT_OPTIONS,
   gunnerSlot: ['', ...GUNNER_SLOTS].map(v => ({ value: v, label: `DCC.Vehicle.GunnerSlot.${v || 'none'}` })),
   tier: LOOT_BOX_TIERS.map(value => ({ value, label: `DCC.LootBox.Tier.${value || 'generic'}` })),
+  damageEffectMode: ['', 'powerfulStrike', 'smush'].map(value => ({
+    value, label: `DCC.ItemSheet.DamageEffectMode.${value || 'normal'}`,
+  })),
 });
 
 export function refreshUpgradeTierStatuses(actor) {
@@ -83,6 +87,7 @@ export default class DCCItemSheet extends HandlebarsApplicationMixin(foundry.app
       deleteEffect: DCCItemSheet.#onDeleteEffect,
       linkAttack: DCCItemSheet.#onLinkAttack,
       editGrantedAttack: DCCItemSheet.#onEditGrantedAttack,
+      setWeaponSkill: DCCItemSheet.#onSetWeaponSkill,
       addSkillUse: DCCItemSheet.#onAddSkillUse,
       deleteSkillUse: DCCItemSheet.#onDeleteSkillUse,
       addUpgradeTier: DCCItemSheet.#onAddUpgradeTier,
@@ -155,9 +160,11 @@ export default class DCCItemSheet extends HandlebarsApplicationMixin(foundry.app
         relativeTo: this.document, secrets: this.document.isOwner, rollData: this.document.getRollData(),
       }) : '';
     const ownedItems = this.document.parent?.items?.contents ?? [];
+    const linkedAttack = ['weapon', 'spell'].includes(this.document.type)
+      ? grantedAttack(this.document, ownedItems) : null;
     const sourceAttack = ['weapon', 'spell'].includes(this.document.type) ? {
       owned: Boolean(this.document.parent?.items),
-      linked: Boolean(grantedAttack(this.document, ownedItems)),
+      linked: Boolean(linkedAttack),
     } : null;
     const effects = this.document.effects.contents.map(effect => ({
       id: effect.id,
@@ -174,6 +181,26 @@ export default class DCCItemSheet extends HandlebarsApplicationMixin(foundry.app
       ['', game.i18n.localize('DCC.None')],
       ...skillItems.map(item => [item.id, `${item.name} (${game.i18n.localize(CONFIG.Item.typeLabels[item.type] ?? item.type)})`]),
     ]);
+    if (this.document.type === 'weapon') {
+      if (linkedAttack) {
+        const primaryId = linkedAttack.system?.primarySkillId ?? '';
+        const missing = attackSkillMissing(linkedAttack, ownedItems);
+        sourceAttack.skillId = missing && !primaryId ? '__pending__' : primaryId;
+        sourceAttack.skillMissing = missing;
+        sourceAttack.pendingName = pendingWeaponSkillName(linkedAttack, ownedItems);
+        sourceAttack.skillOptions = {
+          ...skillOptions,
+          ...(missing && primaryId ? { [primaryId]: game.i18n.format('DCC.ItemSheet.MissingSkillOption', { id: primaryId }) } : {}),
+          ...(missing && !primaryId ? { __pending__: game.i18n.format('DCC.ItemSheet.PendingWeaponSkill', { skill: sourceAttack.pendingName }) } : {}),
+        };
+      } else {
+        const world = Array.from(game.items?.contents ?? game.items?.values?.() ?? [])
+          .filter(item => item.type === 'skill' && item.visible !== false);
+        const indexed = await compendiumSkills(game.packs);
+        sourceAttack.skillNames = [...new Set([...world.map(item => item.name), ...indexed.map(({ entry }) => entry.name)])]
+          .filter(Boolean).sort((a, b) => a.localeCompare(b));
+      }
+    }
     const storedPrimarySkillId = systemSource.primarySkillId ?? '';
     const primarySkillMissing = Boolean(storedPrimarySkillId && !skillItems.some(item => item.id === storedPrimarySkillId));
     const attackLink = this.document.type === 'attack' ? {
@@ -186,13 +213,13 @@ export default class DCCItemSheet extends HandlebarsApplicationMixin(foundry.app
           .map(item => [item.id, `${item.name} (${game.i18n.localize(CONFIG.Item.typeLabels[item.type] ?? item.type)})`]),
       ]),
       rank: effectiveAttackRank(this.document, ownedItems),
-      rankLinked: Boolean(storedPrimarySkillId || ['skill', 'spell'].includes(source?.type)),
+      rankLinked: Boolean(storedPrimarySkillId || systemSource.pendingSkillName || ['skill', 'spell'].includes(source?.type)),
       staleIds: linkState.staleIds,
       asymmetricNames: linkState.asymmetric.map(item => item.name),
       primarySkillId: source?.type === 'spell'
         ? source.id
         : (storedPrimarySkillId || (source?.type === 'skill' ? source.id : '')),
-      primarySkillMissing: source?.type === 'spell' ? false : primarySkillMissing,
+      primarySkillMissing: source?.type === 'spell' ? false : attackSkillMissing(this.document, ownedItems),
       primarySkillLocked: source?.type === 'spell',
       skillOptions: {
         ...skillOptions,
@@ -384,6 +411,25 @@ export default class DCCItemSheet extends HandlebarsApplicationMixin(foundry.app
         attack = await createGrantedAttack(this.document);
       }
       await attack.sheet.render({ force: true });
+      this.render();
+    } catch (error) {
+      ui.notifications.error(error, { console: true });
+    }
+  }
+
+  static async #onSetWeaponSkill() {
+    if (this.document.type !== 'weapon' || !this.isEditable) return;
+    const selected = this.element.querySelector('[data-weapon-skill]')?.value;
+    if (selected === undefined || selected === '__pending__') return;
+    if (!(await this._flushItemForm())) return;
+    try {
+      const items = this.document.parent?.items?.contents ?? [];
+      const attack = grantedAttack(this.document, items);
+      if (!attack) throw new Error(game.i18n.localize('DCC.ItemSheet.AttackUnavailable'));
+      if (selected && !items.some(item => item.id === selected && ['skill', 'spell'].includes(item.type))) {
+        throw new Error(game.i18n.localize('DCC.ItemSheet.MissingPrimarySkill'));
+      }
+      await attack.update({ 'system.primarySkillId': selected, 'system.pendingSkillName': '' });
       this.render();
     } catch (error) {
       ui.notifications.error(error, { console: true });

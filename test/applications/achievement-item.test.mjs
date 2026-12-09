@@ -58,6 +58,91 @@ describe.each(['weapon', 'spell'])('%s Attack controls', type => {
   });
 });
 
+describe('Weapon Skill controls', () => {
+  const weaponSheet = (primarySkillId = '', pendingSkillName = 'Bow') => {
+    const sheet = makeSheet();
+    const attack = {
+      id: 'attack', type: 'attack',
+      system: { linkedItemIds: ['weapon'], primarySkillId, pendingSkillName },
+      update: vi.fn(async changes => {
+        attack.system.primarySkillId = changes['system.primarySkillId'];
+        attack.system.pendingSkillName = changes['system.pendingSkillName'];
+      }),
+    };
+    const skill = { id: 'bow', name: 'Bow', type: 'skill', system: {} };
+    Object.assign(sheet.document, {
+      id: 'weapon', type: 'weapon',
+      system: { _source: {}, schema: { fields: {} }, linkedItemIds: ['attack'] },
+      effects: { contents: [] }, getRollData: () => ({}),
+    });
+    sheet.document.parent = { items: { contents: [sheet.document, attack, skill] } };
+    sheet.render = vi.fn();
+    return { sheet, attack, skill };
+  };
+
+  it('updates the linked Attack directly and preserves its other fields', async () => {
+    const { sheet, attack } = weaponSheet();
+    attack.system.die = '2d6';
+    sheet.element.querySelector = () => ({ value: 'bow' });
+    await actions.setWeaponSkill.call(sheet);
+    expect(attack.update).toHaveBeenCalledWith({ 'system.primarySkillId': 'bow', 'system.pendingSkillName': '' });
+    expect(attack.system.die).toBe('2d6');
+    expect(sheet.render).toHaveBeenCalledOnce();
+  });
+
+  it('allows clearing an unresolved Skill, but rejects stale selections', async () => {
+    const { sheet, attack } = weaponSheet();
+    sheet.element.querySelector = () => ({ value: '' });
+    await actions.setWeaponSkill.call(sheet);
+    expect(attack.update).toHaveBeenCalledWith({ 'system.primarySkillId': '', 'system.pendingSkillName': '' });
+    const error = vi.fn();
+    vi.stubGlobal('ui', { notifications: { error } });
+    sheet.element.querySelector = () => ({ value: 'deleted' });
+    await actions.setWeaponSkill.call(sheet);
+    expect(attack.update).toHaveBeenCalledTimes(1);
+    expect(error).toHaveBeenCalledOnce();
+  });
+
+  it('does not change the Attack from a read-only Weapon sheet', async () => {
+    const { sheet, attack } = weaponSheet();
+    sheet.isEditable = false;
+    sheet.element.querySelector = () => ({ value: 'bow' });
+    await actions.setWeaponSkill.call(sheet);
+    expect(attack.update).not.toHaveBeenCalled();
+  });
+
+  it('offers searchable visible world and compendium Skill names for an unowned Weapon', async () => {
+    const pack = {
+      documentName: 'Item', visible: true,
+      getIndex: vi.fn(async () => [
+        { name: 'Bow', type: 'skill' }, { name: 'Crossbow', type: 'skill' }, { name: 'Armor', type: 'gear' },
+      ]),
+    };
+    vi.stubGlobal('game', {
+      ...game,
+      items: { contents: [{ name: 'Bow', type: 'skill' }, { name: 'Hidden', type: 'skill', visible: false }] },
+      packs: new Map([['skills', pack]]),
+    });
+    vi.stubGlobal('CONFIG', { ...CONFIG, Item: { typeLabels: { weapon: 'weapon' } } });
+    foundry.applications.ux = { TextEditor: { implementation: { enrichHTML: async text => text } } };
+    const { sheet } = weaponSheet();
+    sheet.document.parent = null;
+    sheet.document.system.linkedItemIds = [];
+    const context = await sheet._prepareContext({});
+    expect(context.sourceAttack.skillNames).toEqual(['Bow', 'Crossbow']);
+    expect(pack.getIndex).toHaveBeenCalledWith({ fields: ['type'] });
+  });
+
+  it('keeps an unresolved name visible even after a matching Skill is added', async () => {
+    vi.stubGlobal('CONFIG', { ...CONFIG, Item: { typeLabels: { weapon: 'weapon', skill: 'skill' } } });
+    foundry.applications.ux = { TextEditor: { implementation: { enrichHTML: async text => text } } };
+    const { sheet } = weaponSheet();
+    const context = await sheet._prepareContext({});
+    expect(context.sourceAttack).toMatchObject({ skillMissing: true, skillId: '__pending__', pendingName: 'Bow' });
+    expect(context.sourceAttack.skillOptions).toHaveProperty('bow');
+  });
+});
+
 describe('Non-attack Spell controls', () => {
   it.each([true, false])('does not create an Attack for a non-attack Spell (editable: %s)', async editable => {
     const sheet = makeSheet();
