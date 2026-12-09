@@ -20,13 +20,11 @@
       </div>
       <button type="button" class="icon fa-solid fa-trash dcc-upgrade-delete" data-action="deleteUpgradeTier" data-upgrade-tier-index="{{index}}"
               data-tooltip aria-label="{{localize 'DCC.ItemSheet.DeleteUpgradeTier'}}"></button>
-      {{#if @root.systemSource.damageEffectFor}}
       <div class="form-group dcc-upgrade-rank-dice">
         <label for="{{@root.rootId}}-upgrade-{{index}}-rank-dice">{{localize "DCC.ItemSheet.RankDamageDice"}}</label>
         <input id="{{@root.rootId}}-upgrade-{{index}}-rank-dice" type="number" min="0" max="20" step="1"
                name="system.upgradeTiers.{{index}}.rankDamageDice" value="{{rankDamageDice}}">
       </div>
-      {{/if}}
       <div class="form-group dcc-upgrade-description">
         <label for="{{@root.rootId}}-upgrade-{{index}}-description">{{localize "DCC.Item.FIELDS.description.label"}}</label>
         <textarea id="{{@root.rootId}}-upgrade-{{index}}-description" name="system.upgradeTiers.{{index}}.description"

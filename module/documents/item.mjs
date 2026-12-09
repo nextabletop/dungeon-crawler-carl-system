@@ -74,6 +74,7 @@ export default class DCCItem extends foundry.documents.Item {
 
   async _onCreate(data, options, userId) {
     await super._onCreate?.(data, options, userId);
+    this.parent?.clearAimedAttacks?.();
     if (userId && userId !== game.user.id) return;
     if (!this.parent?.items) return;
     if (!options.dccSkipGrantedAttack) {
@@ -108,6 +109,7 @@ export default class DCCItem extends foundry.documents.Item {
 
   async _onUpdate(changed, options, userId) {
     await super._onUpdate?.(changed, options, userId);
+    this.parent?.clearAimedAttacks?.();
     if (userId && userId !== game.user.id) return;
     if (!this.parent?.items) return;
     const isAttack = foundry.utils.getProperty(changed, 'system.isAttack');
@@ -134,6 +136,7 @@ export default class DCCItem extends foundry.documents.Item {
 
   async _onDelete(options, userId) {
     await super._onDelete?.(options, userId);
+    this.parent?.clearAimedAttacks?.();
     if (userId && userId !== game.user.id) return;
     if (!options.dccSkipGearSkillSync && this.parent?.items && ['gear', 'skill'].includes(this.type)) {
       await syncGearSkillsGuarded(this.parent);

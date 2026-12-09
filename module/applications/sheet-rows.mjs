@@ -9,8 +9,8 @@ import { levelUpBlocker } from '../rules/advancement.mjs';
 import { UNLINKED, floorEndBlocked, floorEndsAvailable, isRosterPc, undoFloorEndBlockers } from '../rules/gm-screen.mjs';
 import { crewRoleChoices, crewRoleKey } from '../rules/crew.mjs';
 import { htmlToText } from '../rules/card.mjs';
-import { attackPrimarySkill, attackSkillMissing, attackSource, damageEffectMatches } from '../rules/item-links.mjs';
-import { checkTypeOf } from '../rules/items.mjs';
+import { attackKind, attackPrimarySkill, attackSkillMissing, attackSource, damageEffectMatches } from '../rules/item-links.mjs';
+import { checkTypeOf, normName } from '../rules/items.mjs';
 import { upgradeTierRows } from '../rules/upgrade-tiers.mjs';
 
 /**
@@ -89,6 +89,8 @@ const attackRow = (item, items, stats) => {
   const primarySkill = attackPrimarySkill(item, items);
   const damageEffects = items.filter(candidate => damageEffectMatches(candidate, primarySkill)
     && (candidate.system.derived?.rankEffective ?? candidate.system.rank) > 0);
+  const aimingSkills = items.filter(candidate => candidate.type === 'skill' && normName(candidate.name) === 'aiming'
+    && (candidate.system.derived?.rankEffective ?? candidate.system.rank) > 0);
   const range = String(item.system.range ?? '').trim();
   const notes = htmlToText((item.system._source ?? item.system).description);
   return {
@@ -111,6 +113,10 @@ const attackRow = (item, items, stats) => {
     damageEffectId: item.system.damageEffectId ?? '',
     damageEffectInvalid: Boolean(d.damageEffectInvalid),
     damageEffects: damageEffects.map(effect => ({ id: effect.id, name: effect.name })),
+    aimingSkillId: item.system.aimingSkillId ?? '',
+    aimingSkills: attackKind(item, primarySkill) === 'ranged' ? aimingSkills.map(skill => ({ id: skill.id, name: skill.name })) : [],
+    aimingInvalid: Boolean(item.system.aimingSkillId && (attackKind(item, primarySkill) !== 'ranged'
+      || !aimingSkills.some(skill => skill.id === item.system.aimingSkillId))),
     range,
     notes,
     hasDetails: Boolean(range || notes),
@@ -174,8 +180,13 @@ const skillRow = (item, stats) => {
     .filter(([, value]) => value !== undefined && value !== null && String(value).trim() !== '')
     .map(([label, value]) => ({ label, value }));
   row.unlockedUpgrades = upgradeTierRows(item.system)
-    .filter(tier => tier.unlocked && tier.description?.trim())
-    .map(tier => ({ rank: tier.rank, description: tier.description.trim() }));
+    .filter(tier => tier.unlocked && (tier.description?.trim() || tier.damageDie?.trim() || tier.rankDamageDice))
+    .map(tier => ({
+      rank: tier.rank,
+      description: tier.description?.trim() ?? '',
+      ...(tier.damageDie?.trim() ? { damageDie: tier.damageDie.trim() } : {}),
+      ...(tier.rankDamageDice ? { rankDamageDice: tier.rankDamageDice } : {}),
+    }));
   row.hasSummary = row.summary.length > 0;
   row.hasDetails = row.hasSummary || Boolean(row.notes) || row.unlockedUpgrades.length > 0;
   return row;

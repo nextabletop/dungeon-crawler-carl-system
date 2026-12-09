@@ -54,7 +54,7 @@ export default class CreatureModel extends foundry.abstract.TypeDataModel {
       stepBase: int(10),
       size: str('M'),
       showRangeInChat: bool(true),
-      showNotesInChat: bool(true),
+      showNotesInChat: bool(false),
       notes: html(),
     };
   }

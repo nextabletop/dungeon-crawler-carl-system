@@ -268,6 +268,10 @@
         "damageEffectMode": {
           "label": "Damage Effect Calculation"
         },
+        "attackKind": {
+          "label": "Attack Type",
+          "hint": "Automatic uses the linked Skill's printed Attack trait."
+        },
         "range": {
           "label": "Range",
           "placeholder": "e.g. 50 feet"
@@ -335,10 +339,16 @@
       "PrimarySkill": "Primary Skill",
       "PrimarySkillHint": "The Skill or Spell whose effective Rank this Attack uses. The Attack ability remains the default ability.",
       "DamageEffect": "Damage Effect",
+      "AttackKind": {
+        "automatic": "Automatic",
+        "melee": "Melee",
+        "ranged": "Ranged"
+      },
       "DamageEffectMode": {
         "normal": "Additive",
         "powerfulStrike": "Powerful Strike",
-        "smush": "Smush"
+        "smush": "Smush",
+        "skullcracker": "Skullcracker"
       },
       "InvalidDamageEffect": "Missing, untrained, or incompatible Damage Effect",
       "InvalidPowerfulStrikeFormula": "Powerful Strike requires additive dice and flat numbers in the base damage formula.",
@@ -415,8 +425,8 @@
       "ChatExtras": "Attack and Spell Chat Cards",
       "ShowRangeInChat": "Show Range in chat",
       "ShowRangeInChatHint": "Show Range on Attack rolls and Spell casts.",
-      "ShowNotesInChat": "Show Notes in chat",
-      "ShowNotesInChatHint": "Show Attack Notes & Effects and Spell Notes & Upgrades on their cards."
+      "ShowNotesInChat": "Show Notes on rolls",
+      "ShowNotesInChatHint": "Show Attack and Spell notes on roll cards; off by default. Passive Spell descriptions remain visible."
     },
     "Setting": {
       "GmScreen": {
@@ -485,6 +495,20 @@
       "target": "Smush requires exactly one selected target.",
       "unavailable": "The selected target's Health Bar cannot be verified.",
       "aboveThreshold": "The selected target is above the Health Bar threshold for Smush."
+    },
+    "Skullcracker": {
+      "target": "Skullcracker requires exactly one selected target.",
+      "unavailable": "The attacker's or target's size cannot be verified.",
+      "differentSize": "Skullcracker requires a target of the same size."
+    },
+    "Aiming": {
+      "Title": "Aiming",
+      "Invalid": "Aiming requires a trained Aiming Skill and a ranged Attack.",
+      "Incompatible": "Aiming cannot be combined with Powerful Strike.",
+      "UnsupportedSpell": "Aiming is not yet supported for Spell casts.",
+      "DifficultyRequired": "Aiming requires at most one visible target and a known Difficulty. Shift-click to enter a Difficulty.",
+      "SuccessRequired": "Roll a successful aimed attack against the same target before rolling damage.",
+      "MissingDamage": "The Aiming Skill has no configured base damage die."
     },
     "Header": {
       "Type": "Type",

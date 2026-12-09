@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import DCCItem from '../../module/documents/item.mjs';
 import {
+  attackKind,
   attackPrimarySkill,
   attackSkillMissing,
   attackSource,
@@ -52,6 +53,16 @@ function actorWith(...items) {
 }
 
 describe('owned Item link graph', () => {
+  it('classifies explicitly or from the printed attack trait, without inferring from range', () => {
+    const skill = item('bow', 'skill', [], { description: '<p>Ranged Attack, Dex</p>' });
+    const attack = item('attack', 'attack', [], { range: '100 feet' });
+    expect(attackKind(attack, skill)).toBe('ranged');
+    attack.system.attackKind = 'melee';
+    expect(attackKind(attack, skill)).toBe('melee');
+    attack.system.attackKind = '';
+    skill.system.description = 'Base Damage: 1d6';
+    expect(attackKind(attack, skill)).toBe('');
+  });
   it('resolves healthy links and reports stale and asymmetric references', () => {
     const source = item('source', 'skill', ['attack', 'missing', 'one-sided']);
     const attack = item('attack', 'attack', ['source']);

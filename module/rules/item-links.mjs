@@ -1,5 +1,6 @@
 import { DEFAULT_ITEM_ICONS, SYSTEM_ID } from '../config.mjs';
 import { normName } from './items.mjs';
+import { htmlToText } from './card.mjs';
 
 const LINKABLE_TYPES = new Set(['attack', 'gear', 'skill', 'spell', 'weapon']);
 const RANK_SOURCE_TYPES = new Set(['skill', 'spell']);
@@ -56,6 +57,15 @@ export function attackPrimarySkill(attack, items) {
     return RANK_SOURCE_TYPES.has(primary?.type) ? primary : null;
   }
   return RANK_SOURCE_TYPES.has(source?.type) ? source : null;
+}
+
+/** An explicit Attack classification overrides the granting Skill's printed trait. */
+export function attackKind(attack, skill) {
+  const explicit = attack?.system?.attackKind;
+  if (explicit === 'melee' || explicit === 'ranged') return explicit;
+  const trait = htmlToText(skill?.system?.description ?? '').trim();
+  const match = /^(melee|ranged)\s+attack\b/i.exec(trait);
+  return match ? match[1].toLowerCase() : '';
 }
 
 /** Retain unresolved names on new Attacks and recognize older unlinked Weapon Attacks. */

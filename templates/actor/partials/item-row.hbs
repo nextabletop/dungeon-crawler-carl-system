@@ -46,6 +46,16 @@
     {{/if}}
   </span>
   {{#if attackNotes}}
+  {{#if (or aimingSkills.length aimingInvalid)}}
+  <span class="dcc-attack-effect">
+    <label for="{{@root.rootId}}-{{id}}-aiming">{{localize "DCC.Aiming.Title"}}</label>
+    <select id="{{@root.rootId}}-{{id}}-aiming" data-field="system.aimingSkillId">
+      <option value="">{{localize "DCC.None"}}</option>
+      {{#each aimingSkills}}<option value="{{id}}" {{#if (eq id ../aimingSkillId)}}selected{{/if}}>{{name}}</option>{{/each}}
+      {{#if aimingInvalid}}<option value="{{aimingSkillId}}" selected>{{localize "DCC.Aiming.Invalid"}}</option>{{/if}}
+    </select>
+  </span>
+  {{/if}}
   {{#if damageEffects.length}}
   <span class="dcc-attack-effect">
     <label for="{{@root.rootId}}-{{id}}-damage-effect">{{localize "DCC.ItemSheet.DamageEffect"}}</label>
@@ -75,7 +85,11 @@
     {{/if}}
     {{#if notes}}<span class="dcc-skill-notes">{{notes}}</span>{{/if}}
     {{#each unlockedUpgrades}}
-    <span class="dcc-skill-notes"><strong>{{localize "DCC.Items.Rank"}} {{rank}}:</strong> {{description}}</span>
+    <span class="dcc-skill-notes"><strong>{{localize "DCC.Items.Rank"}} {{rank}}:</strong>
+      {{#if damageDie}}{{localize "DCC.Item.FIELDS.die.label"}}: {{damageDie}}{{/if}}
+      {{#if rankDamageDice}}{{localize "DCC.ItemSheet.RankDamageDice"}}: {{rankDamageDice}}{{/if}}
+      {{#if description}}{{description}}{{/if}}
+    </span>
     {{/each}}
     {{/if}}
     {{#if attackNotes}}

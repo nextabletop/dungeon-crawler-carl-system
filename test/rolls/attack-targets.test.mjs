@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { attackTargetOutcomes, snapshotAttackTargets, smushEligibility } from '../../module/rolls/attack-targets.mjs';
+import { attackTargetOutcomes, snapshotAttackTargets, smushEligibility, skullcrackerEligibility } from '../../module/rolls/attack-targets.mjs';
 
 const originalConst = globalThis.CONST;
 const originalTargets = game.user.targets;
@@ -22,6 +22,24 @@ const token = (name, actor, options = {}) => ({
 const mob = (evade, extra = {}) => ({ type: 'mob', system: { mobEvade: evade, ...extra } });
 
 describe('targeted attack outcomes', () => {
+  it('requires an observable same-size target for Skullcracker', () => {
+    const attacker = { system: { size: 'M' } };
+    const target = token('Goblin', { system: { size: 'Medium (4)' } });
+    expect(skullcrackerEligibility(attacker, [], { isGM: false })).toBe('target');
+    expect(skullcrackerEligibility(attacker, [target, target], { isGM: false })).toBe('target');
+    expect(skullcrackerEligibility(attacker, [target], { isGM: false })).toBeNull();
+    target.actor.system.size = '3';
+    expect(skullcrackerEligibility(attacker, [target], { isGM: false })).toBe('differentSize');
+    target.actor.system.size = 'unknown';
+    expect(skullcrackerEligibility(attacker, [target], { isGM: false })).toBe('unavailable');
+    target.actor.system.size = '4';
+    target.document.hidden = true;
+    expect(skullcrackerEligibility(attacker, [target], { isGM: false })).toBe('unavailable');
+    expect(skullcrackerEligibility(attacker, [target], { isGM: true })).toBeNull();
+    attacker.system.size = 'Gargantuan';
+    target.actor.system.size = '8';
+    expect(skullcrackerEligibility(attacker, [target], { isGM: true })).toBeNull();
+  });
   it('snapshots Mob defenses including Crawler-attack Mobs and leaves PCs and unavailable defenses pending', () => {
     const first = token('Goblin', mob(15));
     game.user.targets = new Set([

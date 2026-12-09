@@ -5,6 +5,7 @@
     <div class="dcc-item-grid">
       {{formGroup systemFields.stat value=systemSource.stat options=selectOptions.attackStat rootId=rootId}}
       {{formGroup systemFields.rank value=attackLink.rank disabled=attackLink.rankLinked rootId=rootId}}
+      {{formGroup systemFields.attackKind value=systemSource.attackKind options=selectOptions.attackKind rootId=rootId}}
       {{#if showMobToHit}}
       {{#if showMobToHitBase}}
       <div class="form-group">

@@ -128,10 +128,10 @@ describe('actor schemas', () => {
     expect(schema.constitutionModifier.initial).toBe(5);
   });
 
-  it('chat extra settings default on for PCs, Mobs, and Vehicles', () => {
+  it('chat range defaults on and notes default off for PCs, Mobs, and Vehicles', () => {
     for (const model of [PcModel, MobModel, VehicleModel]) {
       expect(model.defineSchema().showRangeInChat.initial).toBe(true);
-      expect(model.defineSchema().showNotesInChat.initial).toBe(true);
+      expect(model.defineSchema().showNotesInChat.initial).toBe(false);
     }
   });
 
@@ -189,7 +189,7 @@ describe('item schemas', () => {
 
   it('attack is the canonical offensive-action record', () => {
     expect(keys(AttackModel)).toEqual([
-      ...base, 'stat', 'rank', 'mobToHitBase', 'mobToHitNone', 'mobNoDamage', 'primarySkillId', 'pendingSkillName', 'damageEffectId', 'skillUses',
+      ...base, 'stat', 'rank', 'mobToHitBase', 'mobToHitNone', 'mobNoDamage', 'primarySkillId', 'pendingSkillName', 'damageEffectId', 'aimingSkillId', 'attackKind', 'skillUses',
       'die', 'damageStat', 'damageBonus', 'damageType', 'range', 'gunnerSlot', 'skillName',
     ]);
     const schema = AttackModel.defineSchema();

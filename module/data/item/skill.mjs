@@ -25,7 +25,7 @@ export default class SkillModel extends BaseItemModel {
       cooldown: str(),
       limitations: str(),
       damageEffectFor: str(),
-      damageEffectMode: str('', { choices: ['', 'powerfulStrike', 'smush'], blank: true }),
+      damageEffectMode: str('', { choices: ['', 'powerfulStrike', 'smush', 'skullcracker'], blank: true }),
       upgrades: html(),
       upgradeTiers: new ArrayField(new SchemaField({
         rank: int(5, { min: 1 }),

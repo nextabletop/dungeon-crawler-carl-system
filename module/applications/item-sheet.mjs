@@ -33,8 +33,11 @@ const OPTION_KEYS = Object.freeze({
   slot: ITEM_SLOT_OPTIONS,
   gunnerSlot: ['', ...GUNNER_SLOTS].map(v => ({ value: v, label: `DCC.Vehicle.GunnerSlot.${v || 'none'}` })),
   tier: LOOT_BOX_TIERS.map(value => ({ value, label: `DCC.LootBox.Tier.${value || 'generic'}` })),
-  damageEffectMode: ['', 'powerfulStrike', 'smush'].map(value => ({
+  damageEffectMode: ['', 'powerfulStrike', 'smush', 'skullcracker'].map(value => ({
     value, label: `DCC.ItemSheet.DamageEffectMode.${value || 'normal'}`,
+  })),
+  attackKind: ['', 'melee', 'ranged'].map(value => ({
+    value, label: `DCC.ItemSheet.AttackKind.${value || 'automatic'}`,
   })),
 });
 
@@ -155,7 +158,8 @@ export default class DCCItemSheet extends HandlebarsApplicationMixin(foundry.app
       relativeTo: this.document, secrets: this.document.isOwner, rollData: this.document.getRollData(),
     });
     const conversion = ['skill', 'spell'].includes(this.document.type) ? legacyUpgradeConversion(system) : null;
-    const originalUpgrades = needsOriginalUpgradeText(systemSource.upgrades)
+    const originalUpgrades = (systemSource.upgradesConverted && systemSource.upgrades)
+      || needsOriginalUpgradeText(systemSource.upgrades)
       ? await foundry.applications.ux.TextEditor.implementation.enrichHTML(systemSource.upgrades, {
         relativeTo: this.document, secrets: this.document.isOwner, rollData: this.document.getRollData(),
       }) : '';

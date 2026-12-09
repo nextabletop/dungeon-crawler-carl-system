@@ -380,7 +380,7 @@ describe('crew resolution (VehicleModel)', () => {
       expect(postCard.mock.calls[0][2].damage).toBe('2d6');
     });
     it('vehicle gunner and damage cards include extras without overwriting the gunner note', async () => {
-      const a = vehicle();
+      const a = vehicle({ showNotesInChat: true });
       const attack = turret(a, { range: '100ft', description: '<p>Explodes.</p>' });
       await a.rollAttack(attack, 'toHit');
       await a.rollAttack(attack, 'damage');
@@ -469,7 +469,7 @@ describe('crew resolution (VehicleModel)', () => {
       weapon.system.range = '5ft';
       weapon.system.description = '<p>Sharp.</p>';
       const carl = crewActor({ items: [weapon] });
-      const a = vehicle({ crew: [{ uuid: 'Actor.carl', role: 'passenger' }] });
+      const a = vehicle({ showNotesInChat: true, crew: [{ uuid: 'Actor.carl', role: 'passenger' }] });
       await a.rollCrewAttack(carl, 'w1');
       expect(postCard.mock.calls[0][1]).toMatchObject({ range: '5ft', notes: 'Sharp.' });
       expect(postCard.mock.calls[0][1].note).toContain('Speed');

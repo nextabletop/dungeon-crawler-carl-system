@@ -289,6 +289,37 @@ describe('deriveCreature — Attacks', () => {
     expect(result.skillUses[0]).toMatchObject({ damageDice: '3d6', damageLabel: '3d6+1 Slashing' });
   });
 
+  it('unlocks and scales Rank damage dice on ordinary Attack Skills', () => {
+    const items = [
+      attack('a', 'Bow', { primarySkillId: 's', die: '1d6' }),
+      skill('s', 'Bow', { rank: 9, upgradeTiers: [
+        { rank: 5, damageDie: '1d6' },
+        { rank: 10, damageDie: '1d6', rankDamageDice: 1 },
+        { rank: 15, damageDie: '1d6' },
+      ] }),
+    ];
+    const result = () => deriveCreature(pc({ items })).items.a.damageDice;
+    expect(result()).toBe('2d6');
+    items[1].system.rank = 10;
+    expect(result()).toBe('3d6+1d10');
+    items[1].system.rank = 15;
+    expect(result()).toBe('5d6+1d8');
+    items[1].system.rank = 16;
+    expect(result()).toBe('4d6+2d8');
+  });
+
+  it('accumulates multiple unlocked Rank damage dice', () => {
+    const items = [
+      attack('a', 'Slingshot', { primarySkillId: 's', die: '1d2' }),
+      skill('s', 'Slingshot', { rank: 15, upgradeTiers: [
+        { rank: 5, damageDie: '1d2' },
+        { rank: 10, damageDie: '1d2', rankDamageDice: 1 },
+        { rank: 15, damageDie: '1d2', rankDamageDice: 1 },
+      ] }),
+    ];
+    expect(deriveCreature(pc({ items })).items.a.damageDice).toBe('4d2+2d8+2d6');
+  });
+
   it('applies a selected Iron Punch using separate effective effect and Attack Ranks', () => {
     const items = [
       attack('a', 'Pugilism', { primarySkillId: 'pug', damageEffectId: 'iron', die: '1d2' }),
@@ -306,6 +337,19 @@ describe('deriveCreature — Attacks', () => {
       .toMatchObject({ damageEffectInvalid: true, damageDice: '3d2' });
     expect(deriveCreature(pc({ items: [items[0], { ...items[1], name: 'Wrasslin' }, items[2]] })).items.a)
       .toMatchObject({ damageEffectInvalid: true, damageDice: '3d2' });
+  });
+
+  it('uses the Attack Skill Rank for Skullcracker Rank dice', () => {
+    const items = [
+      attack('a', 'Headbutt', { primarySkillId: 's', damageEffectId: 'e', die: '1d4' }),
+      skill('s', 'Noggin Nocker', { rank: 6 }),
+      skill('e', 'Skullcracker', { rank: 15, damageEffectFor: 'Noggin Nocker', damageEffectMode: 'skullcracker',
+        attackDefaults: { die: '1d4' }, upgradeTiers: [
+          { rank: 5, damageDie: '+1d4' }, { rank: 10, rankDamageDice: 1 }, { rank: 15, rankDamageDice: 1 },
+        ] }),
+    ];
+    expect(deriveCreature(pc({ items })).items.a)
+      .toMatchObject({ damageEffectMode: 'skullcracker', damageDice: '3d4+2d6' });
   });
 
   it('Powerful Strike multiplies only base dice, leaving Rank dice, buffs and flat bonuses outside', () => {

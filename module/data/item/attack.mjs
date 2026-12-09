@@ -27,6 +27,8 @@ export default class AttackModel extends BaseItemModel {
       primarySkillId: str(),
       pendingSkillName: str(null, { nullable: true }),
       damageEffectId: str(),
+      aimingSkillId: str(),
+      attackKind: str('', { choices: ['', 'melee', 'ranged'], blank: true }),
       skillUses: new ArrayField(new SchemaField({
         label: str(),
         skillId: str(),

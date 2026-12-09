@@ -161,7 +161,7 @@ export const attackCardExtras = (settings = {}, attack = {}, range = attack.rang
   const rangeText = cardLine(range);
   const noteText = cardLine(htmlToText(attack.description));
   if (settings.showRangeInChat !== false && rangeText) result.range = rangeText;
-  if (settings.showNotesInChat !== false && noteText) result.notes = noteText;
+  if (settings.showNotesInChat === true && noteText) result.notes = noteText;
   return result;
 };
 

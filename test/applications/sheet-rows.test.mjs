@@ -1004,6 +1004,18 @@ describe('sheetItemLists', () => {
     ]);
     expect(source.upgradeTiers[0].description).toBe('First benefit.\nSecond line.');
   });
+  it('shows unlocked structured damage upgrades without requiring description text', () => {
+    const skill = it_('s', 'skill', 'Needle', 0, {
+      rank: 5, upgradesConverted: true, upgradeTiers: [
+        { rank: 5, description: '', damageDie: '+1d4', rankDamageDice: 1 },
+        { rank: 10, description: '', damageDie: '+1d4' },
+      ],
+    });
+    const { skills } = sheetItemLists({ skill: [skill] });
+    expect(skills[0]).toMatchObject({
+      hasDetails: true, unlockedUpgrades: [{ rank: 5, description: '', damageDie: '+1d4', rankDamageDice: 1 }],
+    });
+  });
   it('shows legacy Rank descriptions without changing existing items', () => {
     const source = {
       rank: 5, upgrades: '<p><strong>Rank 5:</strong> Critical Fail occurs on a Natural 3 or less.</p>',
@@ -1089,6 +1101,11 @@ describe('skill and spell authored metadata templates', () => {
   const row = readFileSync(new URL('../../templates/actor/partials/item-row.hbs', import.meta.url), 'utf8');
   const description = readFileSync(new URL('../../templates/item/partials/description.hbs', import.meta.url), 'utf8');
   const upgrades = readFileSync(new URL('../../templates/item/upgrade-tiers.hbs', import.meta.url), 'utf8');
+
+  it('allows ordinary Skill and Spell upgrades to edit Rank damage dice', () => {
+    expect(upgrades).toContain('name="system.upgradeTiers.{{index}}.rankDamageDice"');
+    expect(upgrades).not.toContain('{{#if @root.systemSource.damageEffectFor}}');
+  });
 
   it('combines Crawler and Mob lists and preserves per-row casting and spell metadata', () => {
     const pc = readFileSync(new URL('../../templates/actor/pc/skills.hbs', import.meta.url), 'utf8');
