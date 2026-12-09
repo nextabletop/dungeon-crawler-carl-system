@@ -11,7 +11,7 @@ import { STATS, VEHICLE_SIZE_MAX, VEHICLE_CONSTITUTION_MODIFIER_DEFAULT } from '
 import { statModifier, applyModifiers, healthBarSlotsFor } from './engine.mjs';
 import { resolveModifiers } from './modifiers.mjs';
 import { clampSlots, healthPointsFromHealthBar, maxHealthPointsFromConstitution } from './health.mjs';
-import { attackToHit, damageLabel, mobToHit, mobEvade, rankDamageDie } from './combat.mjs';
+import { attackToHit, combineDamageDice, damageLabel, mobToHit, mobEvade, rankDamageDie } from './combat.mjs';
 import { vehicleMove, cruiseMph } from './vehicle.mjs';
 import { idOf, isPassiveCheck } from './items.mjs';
 import { attackPrimarySkill, damageEffectMatches } from './item-links.mjs';
@@ -61,7 +61,7 @@ const attackRow = ({
   const damageBase = (+damageStatModifier || 0) + (+damageBonus || 0) + (itemBonus.damage || 0); // damage stays flat
   const noDamageDie = /^(none|no damage|-|—)?$/i.test(String(die ?? '').trim());
   const baseDie = noDamageDie ? '' : (die || '');
-  const damageDice = `${baseDie}${damageModifierDice || ''}`;
+  const damageDice = combineDamageDice(`${baseDie}${damageModifierDice || ''}`);
   const noDamage = (mob && mobNoDamage) || (noDamageDie && damageBase === 0 && !damageModifierDice);
   return {
     rank, hasToHit, toHit, damageBase, damageModifierDice, damageDice, noDamage,
