@@ -1,6 +1,6 @@
 import BaseItemModel from './base-item.mjs';
 import { STATS, CHECK_TYPES } from '../../config.mjs';
-import { int, str, bool, html } from '../_fields.mjs';
+import { int, str, bool } from '../_fields.mjs';
 
 export default class SkillModel extends BaseItemModel {
   static defineSchema() {
@@ -26,7 +26,6 @@ export default class SkillModel extends BaseItemModel {
       limitations: str(),
       damageEffectFor: str(),
       damageEffectMode: str('', { choices: ['', 'powerfulStrike', 'smush', 'skullcracker'], blank: true }),
-      upgrades: html(),
       upgradeTiers: new ArrayField(new SchemaField({
         rank: int(5, { min: 1 }),
         damageDie: str(),
@@ -34,7 +33,6 @@ export default class SkillModel extends BaseItemModel {
         description: str(),
       }), { required: true, nullable: false, initial: () => [] }),
       upgradeNotes: str(),
-      upgradesConverted: bool(false),
     };
   }
 }

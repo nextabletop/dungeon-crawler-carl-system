@@ -42,7 +42,6 @@
     {{/each}}
   </ol>
   {{#if editable}}
-  <input type="hidden" name="system.upgradesConverted" value="true" data-dtype="Boolean">
   {{#if upgradeNotes}}
   <div class="form-group dcc-upgrade-extra">
     <label for="{{rootId}}-upgrade-notes">{{localize "DCC.ItemSheet.UpgradeNotes"}}</label>
@@ -51,13 +50,6 @@
   {{/if}}
   {{else if upgradeNotes}}
   <div class="dcc-upgrade-description"><strong>{{localize "DCC.ItemSheet.UpgradeNotes"}}:</strong> {{upgradeNotes}}</div>
-  {{/if}}
-  {{#if originalUpgrades}}
-  {{#if originalUpgradesTooLong}}<p class="notification warning">{{localize "DCC.ItemSheet.UpgradeTooLong"}}</p>{{/if}}
-  <details>
-    <summary>{{localize "DCC.ItemSheet.OriginalUpgrades"}}</summary>
-    <div class="dcc-item-view">{{{originalUpgrades}}}</div>
-  </details>
   {{/if}}
   {{#if editable}}
   <button type="button" class="dcc-rollbtn" data-action="addUpgradeTier"><i class="fa-solid fa-plus" inert></i> {{localize "DCC.ItemSheet.AddUpgradeTier"}}</button>

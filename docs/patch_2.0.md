@@ -56,10 +56,15 @@ Grinding is a big way to level up skills in this system and each skill is suppos
 
 - The packs configure most unconditional base-damage increases. The corresponding damage tiers were synchronized to 48 existing Skill exports; other content was preserved. The Starter Set generally contains only Rank 5 upgrades.
 - The Core Rulebook's Bow Rank 10 and Slingshot Ranks 10 and 15 include their additional Rank damage dice. Rank damage dice can be configured on any Skill or Spell upgrade.
-- Audited both Spell packs and configured the printed base-damage upgrades for 22 Core Rulebook Attack Spells and 12 Starter Set Attack Spells, plus Wall of Fire's upgrade fields. Dirt Clod and Rise, Dead Minion! also have their unconditional Rank damage dice configured. Structured Skill and Spell tier descriptions omit damage already represented by their fields; original upgrade HTML remains available.
+- Audited both Spell packs and configured the printed base-damage upgrades for 22 Core Rulebook Attack Spells and 12 Starter Set Attack Spells, plus Wall of Fire's upgrade fields. Dirt Clod and Rise, Dead Minion! also have their unconditional Rank damage dice configured. Structured Skill and Spell tier descriptions omit damage already represented by their fields.
+- Rank upgrades now use only structured fields. Legacy upgrade text was migrated in both modules' Item and Actor packs, the Starter Set Adventure, and the matching JSON exports. Existing world Items and Actors were not migrated; check them before switching to 2.0.
 - Conditional or indirect Spell damage remains manual, including Magic Missile's variable Mana cost and Rank 15 multiplier, Shock Treatment's delayed damage, and bonuses to other Attacks from Astral Paw, Bang Bro, and Fire Fingers. Wall of Fire is not currently an Attack and has no automatically generated Attack roll.
 - Skullcracker checks the selected target's size. Aiming can be selected on a ranged Attack: it rolls with Disadvantage, adds Aiming Rank to the check, and adds its damage dice after a successful matching check. A resolvable Mob Evade or Shift-click Difficulty is required. Set Attack Type to Ranged when the linked Skill has no printed ranged trait. Aiming with Spell casts or Powerful Strike is not supported. The successful check is consumed by the damage roll and must be repeated after a reload or an Actor or owned Item update.
 - Needle adds 1d4 base damage at Ranks 5 and 15; its conditional back-attack multiplier remains manual. Ambush remains unchanged and manual. Other non-damage tier benefits remain manual.
+
+### Starter Set Crawlers
+
+- The 12 Adventure Crawlers were synchronized with the reviewed Actor compendium copies. Existing world documents and the separately maintained Crawler JSON exports were not updated by this synchronization.
 
 **Suggested order:** #5 remaining damage growth, followed by #12 and #15 as coordinated combat automation. #8 grinding, #16 typed damage, and #17 cooldowns are deferred.
 

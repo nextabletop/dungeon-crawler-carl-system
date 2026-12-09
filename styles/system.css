@@ -1205,9 +1205,8 @@ body.theme-dark .dcc:is(.sheet, .dcc-app):not(.theme-light),
   grid-template-areas:
     ".    head  ."
     "arms torso hands"
-    ".    legs  ."
-    ".    feet  ."
-    "leftHand . rightHand";
+    "leftHand legs rightHand"
+    ".    feet  .";
   gap: 5px;
 }
 .dcc.sheet.actor .dcc-doll-slot--head { grid-area: head; }
@@ -1700,7 +1699,8 @@ body.theme-dark .dcc:is(.sheet, .dcc-app):not(.theme-light),
   overflow-wrap: anywhere;
   white-space: pre-line;
 }
-.dcc.sheet.actor .dcc-ilist--attacks > .dcc-irow > .dcc-attack-effect {
+.dcc.sheet.actor .dcc-ilist--attacks > .dcc-irow > .dcc-attack-effect,
+.dcc.sheet.actor .dcc-ilist--attacks > .dcc-irow > .dcc-row-details > .dcc-attack-effect {
   grid-column: 1 / -1;
   display: flex;
   align-items: center;

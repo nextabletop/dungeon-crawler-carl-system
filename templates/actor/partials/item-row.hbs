@@ -56,24 +56,6 @@
     </select>
   </span>
   {{/if}}
-  {{#if damageEffects.length}}
-  <span class="dcc-attack-effect">
-    <label for="{{@root.rootId}}-{{id}}-damage-effect">{{localize "DCC.ItemSheet.DamageEffect"}}</label>
-    <select id="{{@root.rootId}}-{{id}}-damage-effect" data-field="system.damageEffectId">
-      <option value="">{{localize "DCC.None"}}</option>
-      {{#each damageEffects}}<option value="{{id}}" {{#if (eq id ../damageEffectId)}}selected{{/if}}>{{name}}</option>{{/each}}
-      {{#if damageEffectInvalid}}<option value="{{damageEffectId}}" selected>{{localize "DCC.ItemSheet.InvalidDamageEffect"}}</option>{{/if}}
-    </select>
-  </span>
-  {{else if damageEffectInvalid}}
-  <span class="dcc-attack-effect">
-    <label for="{{@root.rootId}}-{{id}}-damage-effect">{{localize "DCC.ItemSheet.DamageEffect"}}</label>
-    <select id="{{@root.rootId}}-{{id}}-damage-effect" data-field="system.damageEffectId">
-      <option value="">{{localize "DCC.None"}}</option>
-      <option value="{{damageEffectId}}" selected>{{localize "DCC.ItemSheet.InvalidDamageEffect"}}</option>
-    </select>
-  </span>
-  {{/if}}
   {{/if}}
   {{#if hasDetails}}
   <div class="dcc-row-details" id="{{@root.rootId}}-{{id}}{{idSuffix}}{{#if skillDetails}}-skill{{else}}-attack{{/if}}-details" hidden>
@@ -85,14 +67,28 @@
     {{/if}}
     {{#if notes}}<span class="dcc-skill-notes">{{notes}}</span>{{/if}}
     {{#each unlockedUpgrades}}
-    <span class="dcc-skill-notes"><strong>{{localize "DCC.Items.Rank"}} {{rank}}:</strong>
-      {{#if damageDie}}{{localize "DCC.Item.FIELDS.die.label"}}: {{damageDie}}{{/if}}
-      {{#if rankDamageDice}}{{localize "DCC.ItemSheet.RankDamageDice"}}: {{rankDamageDice}}{{/if}}
-      {{#if description}}{{description}}{{/if}}
-    </span>
+    <span class="dcc-skill-notes"><strong>{{localize "DCC.Items.Rank"}} {{rank}}:</strong>{{#if damageDie}} {{localize "DCC.Item.FIELDS.die.label"}}: {{damageDie}}{{/if}}{{#if rankDamageDice}} {{localize "DCC.ItemSheet.RankDamageDice"}}: {{rankDamageDice}}{{/if}}{{#if description}} {{description}}{{/if}}</span>
     {{/each}}
     {{/if}}
     {{#if attackNotes}}
+    {{#if damageEffects.length}}
+    <span class="dcc-attack-effect">
+      <label for="{{@root.rootId}}-{{id}}-damage-effect">{{localize "DCC.ItemSheet.DamageEffect"}}</label>
+      <select id="{{@root.rootId}}-{{id}}-damage-effect" data-field="system.damageEffectId">
+        <option value="">{{localize "DCC.None"}}</option>
+        {{#each damageEffects}}<option value="{{id}}" {{#if (eq id ../damageEffectId)}}selected{{/if}}>{{name}}</option>{{/each}}
+        {{#if damageEffectInvalid}}<option value="{{damageEffectId}}" selected>{{localize "DCC.ItemSheet.InvalidDamageEffect"}}</option>{{/if}}
+      </select>
+    </span>
+    {{else if damageEffectInvalid}}
+    <span class="dcc-attack-effect">
+      <label for="{{@root.rootId}}-{{id}}-damage-effect">{{localize "DCC.ItemSheet.DamageEffect"}}</label>
+      <select id="{{@root.rootId}}-{{id}}-damage-effect" data-field="system.damageEffectId">
+        <option value="">{{localize "DCC.None"}}</option>
+        <option value="{{damageEffectId}}" selected>{{localize "DCC.ItemSheet.InvalidDamageEffect"}}</option>
+      </select>
+    </span>
+    {{/if}}
     {{#if range}}<span class="dcc-skill-summary-field"><strong>{{localize "DCC.Items.Range"}}:</strong> {{range}}</span>{{/if}}
     {{#if notes}}<span class="dcc-attack-notes">{{notes}}</span>{{/if}}
     {{/if}}

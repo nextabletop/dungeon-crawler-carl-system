@@ -689,7 +689,23 @@ describe('sheetItemLists', () => {
     expect(attacks[0]).toMatchObject({
       damageEffectId: 'missing', damageEffectInvalid: true,
       damageEffects: [{ id: 'i', name: 'Iron Punch' }],
+      hasDetails: true,
     });
+  });
+  it('makes damage effect controls accessible inside collapsed Attack details even without notes', () => {
+    const skill = it_('p', 'skill', 'Pugilism', 0, { rank: 1 });
+    const effect = it_('i', 'skill', 'Iron Punch', 0, { rank: 1, damageEffectFor: 'Pugilism' });
+    const attack = it_('a', 'attack', 'Punch', 0, { primarySkillId: 'p' });
+    expect(sheetItemLists({ attack: [attack], skill: [skill, effect] }).attacks[0].hasDetails).toBe(true);
+    expect(sheetItemLists({ attack: [attack], skill: [skill] }).attacks[0].hasDetails).toBe(false);
+    attack.system.derived.damageEffectInvalid = true;
+    expect(sheetItemLists({ attack: [attack], skill: [skill] }).attacks[0].hasDetails).toBe(true);
+
+    const row = readFileSync(new URL('../../templates/actor/partials/item-row.hbs', import.meta.url), 'utf8');
+    const details = row.slice(row.indexOf('<div class="dcc-row-details"'), row.indexOf('</div>', row.indexOf('<div class="dcc-row-details"')));
+    expect(details).toContain('data-field="system.damageEffectId"');
+    expect(details).toContain('{{else if damageEffectInvalid}}');
+    expect(row.slice(0, row.indexOf('<div class="dcc-row-details"'))).not.toContain('data-field="system.damageEffectId"');
   });
   const lists = sheetItemLists({
     attack: [
@@ -1016,17 +1032,6 @@ describe('sheetItemLists', () => {
       hasDetails: true, unlockedUpgrades: [{ rank: 5, description: '', damageDie: '+1d4', rankDamageDice: 1 }],
     });
   });
-  it('shows legacy Rank descriptions without changing existing items', () => {
-    const source = {
-      rank: 5, upgrades: '<p><strong>Rank 5:</strong> Critical Fail occurs on a Natural 3 or less.</p>',
-      upgradeTiers: [], upgradesConverted: false,
-    };
-    const { skills } = sheetItemLists({ skill: [it_('s', 'skill', 'Goblin Explosives', 0, source)] });
-    expect(skills[0].unlockedUpgrades).toEqual([
-      { rank: 5, description: 'Critical Fail occurs on a Natural 3 or less.' },
-    ]);
-    expect(source).toMatchObject({ upgradesConverted: false, upgradeTiers: [] });
-  });
   it('empty input -> empty lists', () => {
     expect(sheetItemLists()).toEqual({ attacks: [], skills: [], spells: [] });
   });
@@ -1142,6 +1147,13 @@ describe('skill and spell authored metadata templates', () => {
     expect(description).toContain('{{descriptionLabel}}');
     expect(upgrades).toContain('system.upgradeTiers.{{index}}.description');
     expect(list).not.toContain('upgrades');
+  });
+
+  it('does not insert template newlines into Rank upgrade text', () => {
+    const markup = row.match(/<span class="dcc-skill-notes"><strong>{{localize "DCC\.Items\.Rank"}}[\s\S]*?<\/span>/)?.[0];
+    expect(markup).toBeDefined();
+    expect(markup).not.toContain('\n');
+    expect(markup).toContain('{{#if description}} {{description}}{{/if}}');
   });
 
   it('labels each Rank Upgrade description and only shows additional notes when populated', () => {
@@ -1282,6 +1294,9 @@ describe('inventoryView', () => {
     expect(view.gearSlots[0]).toEqual({ slot: 'head', label: 'DCC.Slot.head', item: { id: 'g1', name: 'Helm' } });
     expect(view.gearSlots[1].item).toBeNull();
     expect(view.gearSlots[3].item).toEqual({ id: 'w1', name: 'Gauntlet' });
+  });
+  it('places the hand slots beside Legs, under Arms and Hands', () => {
+    expect(css).toMatch(/"arms torso hands"\s*"leftHand legs rightHand"\s*"\.\s+feet\s+\."/);
   });
   it('accessories: active accessory items only', () => {
     expect(view.accessories).toEqual([{ id: 'g4', name: 'Amulet' }]);

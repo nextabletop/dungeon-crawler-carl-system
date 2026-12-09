@@ -4,9 +4,8 @@ import { DCC_CHANGE_TYPE, describeChange } from '../effects/dcc-change.mjs';
 import { enableViewOnlyControls, isBlankHTML } from './sheet-rows.mjs';
 import { attackSkillMissing, attackSource, createGrantedAttack, effectiveAttackRank, grantedAttack, itemLinkState, pendingWeaponSkillName } from '../rules/item-links.mjs';
 import { compendiumSkills } from './skill-choices.mjs';
-import { legacyUpgradeConversion, needsOriginalUpgradeText, upgradeTierRows } from '../rules/upgrade-tiers.mjs';
+import { upgradeTierRows } from '../rules/upgrade-tiers.mjs';
 import { rewardContentUuids, unlinkedRewardItems, canClaimRewards, isClaimableContent } from '../rules/achievements.mjs';
-import { HTML_TEXT_MAX } from '../rules/card.mjs';
 import { canOpenLootBox, openLootBox } from '../rules/loot-boxes.mjs';
 import { inventorySlots } from '../rules/inventory.mjs';
 
@@ -126,20 +125,6 @@ export default class DCCItemSheet extends HandlebarsApplicationMixin(foundry.app
 
   /** @inheritDoc */
   async _prepareContext(options) {
-    if (options.isFirstRender && this.isEditable && ['skill', 'spell'].includes(this.document.type)) {
-      const conversion = legacyUpgradeConversion(this.document.system);
-      if (conversion) {
-        try {
-          await this.document.update({
-            'system.upgradeTiers': conversion.tiers,
-            'system.upgradeNotes': conversion.notes,
-            'system.upgradesConverted': true,
-          });
-        } catch (error) {
-          ui.notifications.error(error, { console: true });
-        }
-      }
-    }
     const context = await super._prepareContext(options);
     const system = this.document.system;
     let systemSource = system._source;
@@ -157,12 +142,6 @@ export default class DCCItemSheet extends HandlebarsApplicationMixin(foundry.app
     const descriptionHTML = await foundry.applications.ux.TextEditor.implementation.enrichHTML(description, {
       relativeTo: this.document, secrets: this.document.isOwner, rollData: this.document.getRollData(),
     });
-    const conversion = ['skill', 'spell'].includes(this.document.type) ? legacyUpgradeConversion(system) : null;
-    const originalUpgrades = (systemSource.upgradesConverted && systemSource.upgrades)
-      || needsOriginalUpgradeText(systemSource.upgrades)
-      ? await foundry.applications.ux.TextEditor.implementation.enrichHTML(systemSource.upgrades, {
-        relativeTo: this.document, secrets: this.document.isOwner, rollData: this.document.getRollData(),
-      }) : '';
     const ownedItems = this.document.parent?.items?.contents ?? [];
     const linkedAttack = ['weapon', 'spell'].includes(this.document.type)
       ? grantedAttack(this.document, ownedItems) : null;
@@ -263,9 +242,7 @@ export default class DCCItemSheet extends HandlebarsApplicationMixin(foundry.app
       descriptionHTML,
       descriptionEmpty: isBlankHTML(description),
       upgradeTiers: ['skill', 'spell'].includes(this.document.type) ? upgradeTierRows(system) : [],
-      upgradeNotes: conversion?.notes ?? systemSource.upgradeNotes ?? '',
-      originalUpgrades,
-      originalUpgradesTooLong: (systemSource.upgrades?.length ?? 0) > HTML_TEXT_MAX,
+      upgradeNotes: systemSource.upgradeNotes ?? '',
       effects,
       attackLink,
       sourceAttack,

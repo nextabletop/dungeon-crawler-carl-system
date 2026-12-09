@@ -119,7 +119,7 @@ const attackRow = (item, items, stats) => {
       || !aimingSkills.some(skill => skill.id === item.system.aimingSkillId))),
     range,
     notes,
-    hasDetails: Boolean(range || notes),
+    hasDetails: Boolean(range || notes || damageEffects.length || d.damageEffectInvalid),
     skillUses: (d.skillUses ?? []).map(use => ({
       ...use,
       attackId: item.id,

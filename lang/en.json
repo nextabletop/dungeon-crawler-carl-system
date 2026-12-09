@@ -371,8 +371,6 @@
       "UpgradeTiersHint": "Unlocks use effective Rank. Damage dice apply to linked Attacks; Rank damage dice use the Attack Skill's Rank. Descriptions do not apply other effects automatically.",
       "UpgradeDescription": "Upgrade description",
       "UpgradeNotes": "Additional Upgrade Information",
-      "OriginalUpgrades": "Original Upgrade Formatting",
-      "UpgradeTooLong": "This original text is too long to convert automatically. Review it below and add its Rank upgrades manually.",
       "UpgradeUnlocked": "Unlocked",
       "UpgradeLocked": "Locked",
       "AddUpgradeTier": "Add Rank Upgrade",

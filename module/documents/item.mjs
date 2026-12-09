@@ -4,7 +4,6 @@ import {
 import { DEFAULT_ITEM_ICONS, LOOT_BOX_IMAGES, SYSTEM_ID } from '../config.mjs';
 import { lootBoxArtwork } from '../rules/loot-boxes.mjs';
 import { isTemporaryGearSkill, syncGearSkills } from '../rules/gear-skills.mjs';
-import { legacyUpgradeConversion } from '../rules/upgrade-tiers.mjs';
 import { prepareInventoryCreation, prepareInventoryUpdates } from '../rules/inventory.mjs';
 
 const inventoryQueues = new WeakMap();
@@ -57,19 +56,6 @@ export default class DCCItem extends foundry.documents.Item {
 
   async setAttackSource(sourceId = '') {
     return setAttackSource(this, sourceId);
-  }
-
-  async _preCreate(data, options, user) {
-    const allowed = await super._preCreate?.(data, options, user);
-    if (allowed === false) return false;
-    if (!['skill', 'spell'].includes(this.type)) return allowed;
-    const converted = legacyUpgradeConversion(this.system);
-    if (converted) this.updateSource({
-      'system.upgradeTiers': converted.tiers,
-      'system.upgradeNotes': converted.notes,
-      'system.upgradesConverted': true,
-    });
-    return allowed;
   }
 
   async _onCreate(data, options, userId) {
