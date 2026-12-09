@@ -23,6 +23,12 @@ describe('naturalD20', () => {
 });
 
 describe('cardContext', () => {
+  it('neutralizes inline rolls in target labels and outcomes', () => {
+    const ctx = cardContext({ targetOutcomes: [{ name: '[[1d20]]', result: '[[1d6]]' }] });
+    expect(ctx.targetOutcomes[0].name).not.toContain('[[');
+    expect(ctx.targetOutcomes[0].result).not.toContain('[[');
+  });
+
   it('flags a crit on a natural 20 while retaining the default black header', () => {
     const ctx = cardContext({ name: 'Punch', tag: 'To Hit' }, { roll: { total: 25, d20: 20 } });
     expect(ctx.crit).toBe(true);

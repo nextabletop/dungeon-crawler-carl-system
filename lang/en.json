@@ -550,6 +550,10 @@
       "Cast": "Cast",
       "Post": "Post"
     },
+    "TargetOutcome": {
+      "Anonymous": "Target {number}",
+      "Pending": "Pending GM resolution"
+    },
     "RollOptions": {
       "Title": "Roll Options",
       "Mode": "Additional Advantage / Disadvantage",

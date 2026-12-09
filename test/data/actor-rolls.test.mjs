@@ -155,6 +155,81 @@ describe('rollUntrainedSkill', () => {
 });
 
 describe('rollAttack', () => {
+  it('snapshots selected targets for to-hit, but not damage or non-attack Skills', async () => {
+    const savedTargets = game.user.targets;
+    game.user.targets = new Set([{
+      document: { name: 'Goblin' }, actor: { type: 'mob', system: { mobEvade: 15 } },
+    }]);
+    try {
+      const actor = makeActor();
+      const attack = own(actor, makeItem('attack', 'Dagger', {}, {
+        toHit: 4, damageBase: 1, damageDice: '1d4',
+      }));
+      await actor.rollAttack(attack, 'toHit');
+      expect(postCard.mock.calls.at(-1)[3].attackTargets).toMatchObject([{ difficulty: 15 }]);
+      await actor.rollAttack(attack, 'damage');
+      expect(postCard.mock.calls.at(-1)[3]).not.toHaveProperty('attackTargets');
+      await actor.rollSkill(own(actor, makeItem('skill', 'Stealth', {}, { skillBonus: 3 })));
+      expect(postCard.mock.calls.at(-1)[3]).not.toHaveProperty('attackTargets');
+    } finally { game.user.targets = savedTargets; }
+  });
+
+  it('passes targeted attack Spells through the cast path and spends mana once', async () => {
+    const savedTargets = game.user.targets;
+    game.user.targets = new Set([{
+      document: { name: 'Goblin' }, actor: { type: 'mob', system: { mobEvade: 15 } },
+    }]);
+    try {
+      const actor = makeActor();
+      const spell = own(actor, makeItem('spell', 'Zap', {
+        isAttack: true, checkType: 'evade', enabled: true,
+      }, { skillBonus: 4, manaCostEffective: 3 }));
+      actor.update.mockImplementation(async () => {
+        game.user.targets.clear();
+        return actor;
+      });
+      await actor.castSpell(spell);
+      expect(postCard.mock.calls.at(-1)[3].attackTargets).toMatchObject([{ difficulty: 15 }]);
+      expect(actor.update).toHaveBeenCalledOnce();
+      expect(actor.update).toHaveBeenCalledWith({ 'system.mana.value': 2 });
+      game.user.targets.add({ document: { name: 'Goblin' }, actor: { type: 'mob', system: { mobEvade: 15 } } });
+      spell.system.checkType = 'opposed';
+      await actor.castSpell(spell);
+      expect(postCard.mock.calls.at(-1)[3].attackTargets).toMatchObject([{ difficulty: null }]);
+    } finally { game.user.targets = savedTargets; }
+  });
+
+  it('uses Mob Evade for a Weapon attack even when its linked Skill is opposed', async () => {
+    const savedTargets = game.user.targets;
+    game.user.targets = new Set([{
+      document: { name: 'Goblin' }, actor: { type: 'mob', system: { mobEvade: 15 } },
+    }]);
+    try {
+      const actor = makeActor();
+      const weapon = own(actor, makeItem('weapon', 'Sword'));
+      const skill = own(actor, makeItem('skill', 'Sword', { checkType: 'opposed' }, { skillBonus: 3 }));
+      const attack = own(actor, makeItem('attack', 'Sword', {
+        primarySkillId: skill.id, linkedItemIds: [weapon.id],
+      }, { toHit: 4 }));
+      weapon.system.linkedItemIds = [attack.id];
+      await actor.rollAttack(attack);
+      expect(postCard.mock.calls.at(-1)[3].attackTargets).toMatchObject([{ difficulty: 15 }]);
+    } finally { game.user.targets = savedTargets; }
+  });
+
+  it('leaves a missing Skill defense pending instead of assuming Evade', async () => {
+    const savedTargets = game.user.targets;
+    game.user.targets = new Set([{
+      document: { name: 'Goblin' }, actor: { type: 'mob', system: { mobEvade: 15 } },
+    }]);
+    try {
+      const actor = makeActor();
+      const attack = own(actor, makeItem('attack', 'Attack', { primarySkillId: 'missing' }, { toHit: 4 }));
+      await actor.rollAttack(attack);
+      expect(postCard.mock.calls.at(-1)[3].attackTargets).toMatchObject([{ difficulty: null }]);
+    } finally { game.user.targets = savedTargets; }
+  });
+
   it('identifies a selected Damage Effect on the card and refuses a stale effect', async () => {
     const actor = makeActor();
     const attack = own(actor, makeItem('attack', 'Pugilism', { damageType: 'bludgeoning' }, {

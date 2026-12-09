@@ -170,4 +170,34 @@ describe('postCard', () => {
     expect(format).toHaveBeenCalledWith('DCC.RollOptions.Breakdown', { die: 12, base: -3, modifier: -2 });
     format.mockRestore();
   });
+
+  it('renders per-target outcomes and applies a manual Difficulty without exposing target defenses', async () => {
+    class FixedRoll extends RecordingRoll {
+      async evaluate() {
+        this.total = 18;
+        this.dice = [{ faces: 20, results: [{ result: 14, active: true }] }];
+        return this;
+      }
+    }
+    foundry.dice.Roll = FixedRoll;
+    const targets = [
+      { name: 'Goblin', hidden: false, difficulty: 13 },
+      { name: 'Crawler', hidden: false, difficulty: null },
+    ];
+    const automatic = await postCard(actor('pc'), {}, { roll: '1d20 + 4' }, { attackTargets: targets });
+    expect(automatic.ctx.targetOutcomes).toEqual([
+      { name: 'Goblin', result: 'DCC.RollOptions.Degree.success' },
+      { name: 'Crawler', result: 'DCC.TargetOutcome.Pending' },
+    ]);
+    expect(automatic.ctx).not.toHaveProperty('dc');
+    expect(JSON.stringify(automatic.ctx)).not.toContain('difficulty');
+    const manual = await postCard(actor('pc'), {}, { roll: '1d20 + 4' }, {
+      attackTargets: targets, checkOptions: { mode: 'normal', modifier: 0, difficulty: 9 },
+    });
+    expect(manual.ctx.dc).toEqual({ value: 9 });
+    expect(manual.ctx.targetOutcomes.map(target => target.result)).toEqual([
+      'DCC.RollOptions.Degree.success', 'DCC.RollOptions.Degree.success',
+    ]);
+    expect(manual.ctx).not.toHaveProperty('result');
+  });
 });

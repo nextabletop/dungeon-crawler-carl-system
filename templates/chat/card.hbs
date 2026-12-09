@@ -41,6 +41,13 @@
   {{#if result}}
   <div class="dcc-card-pad dcc-card-result"><span>{{result}}</span></div>
   {{/if}}
+  {{#if targetOutcomes}}
+  <div class="dcc-card-pad dcc-card-targets">
+    {{#each targetOutcomes}}
+    <div class="dcc-card-target-outcome"><span>{{name}}</span><strong>{{result}}</strong></div>
+    {{/each}}
+  </div>
+  {{/if}}
   {{#if penalty}}
   <div class="dcc-card-pad dcc-card-note"><span>{{penalty}}</span></div>
   {{/if}}

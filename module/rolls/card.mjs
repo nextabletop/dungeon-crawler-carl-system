@@ -1,6 +1,7 @@
 import { cardContext, naturalD20 } from '../rules/card.mjs';
 import { cardMessageMode } from '../rules/engine.mjs';
 import { checkDegree, optionFormula } from '../rules/check-options.mjs';
+import { attackTargetOutcomes } from './attack-targets.mjs';
 
 export { cardContext, naturalD20 };
 
@@ -82,8 +83,13 @@ export async function postCard(actor, fields = {}, { roll, damage } = {}, option
     }
     if (difficulty !== null) {
       resolved.dc = difficulty;
-      resolved.result = game.i18n.localize(`DCC.RollOptions.Degree.${checkDegree(results.check.total, results.check.d20, difficulty)}`);
+      if (!options.attackTargets?.length) {
+        resolved.result = game.i18n.localize(`DCC.RollOptions.Degree.${checkDegree(results.check.total, results.check.d20, difficulty)}`);
+      }
     }
+  }
+  if (options.attackTargets?.length && results.check) {
+    resolved.targetOutcomes = attackTargetOutcomes(options.attackTargets, results.check, options.checkOptions?.difficulty);
   }
 
   const ctx = cardContext(

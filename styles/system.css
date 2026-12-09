@@ -205,6 +205,8 @@ body.theme-dark .dcc-card {
   text-align: center;
   color: var(--rt-ink);
 }
+.dcc-card .dcc-card-targets { display: grid; gap: 4px; font-size: 12px; }
+.dcc-card .dcc-card-target-outcome { display: flex; justify-content: space-between; gap: 8px; }
 
 /* Collapsible dice breakdown (core Roll#getTooltip markup inside <details>) */
 .dcc-card .dcc-card-dice {

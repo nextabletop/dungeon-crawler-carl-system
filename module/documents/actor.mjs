@@ -12,8 +12,9 @@ import {
 import { ADVANCING_TYPES, STATS, UNDO_MAX, LEVEL_UP_STAT_POINTS } from '../config.mjs';
 import { gmLinkFor } from '../gm-link.mjs';
 import { floorEndBlocked } from '../rules/gm-screen.mjs';
-import { checkTypeLabel, isPassiveCheck, normName } from '../rules/items.mjs';
-import { attackSource, grantedAttack } from '../rules/item-links.mjs';
+import { checkTypeLabel, checkTypeOf, isPassiveCheck, normName } from '../rules/items.mjs';
+import { attackPrimarySkill, attackSource, grantedAttack } from '../rules/item-links.mjs';
+import { snapshotAttackTargets } from '../rolls/attack-targets.mjs';
 import { mobTokenSize } from '../rules/token-size.mjs';
 import { validateCheckOptions } from '../rules/check-options.mjs';
 
@@ -157,6 +158,10 @@ export default class DCCActor extends foundry.documents.Actor {
     if (item.type === 'spell') return this.castSpell(item, options);
     const bonus = item.system?.derived?.skillBonus;
     if (!Number.isFinite(bonus)) return null;
+    if (item.type === 'skill' && item.system?.isAttack && !isPassiveCheck(item.system)) {
+      const targets = snapshotAttackTargets(checkTypeOf(item.system.checkType) === 'evade');
+      if (targets.length) options = { ...options, attackTargets: targets };
+    }
     const fields = { name: item.name, tag: checkTypeTag(item.system) };
     if (isPassiveCheck(item.system)) fields.note = htmlToText(item.system.description);
     return postCard(this, fields, isPassiveCheck(item.system) ? {} : { roll: checkFormula(bonus) }, options);
@@ -243,6 +248,12 @@ export default class DCCActor extends foundry.documents.Actor {
         name, tag: game.i18n.localize('DCC.Roll.Damage'), type: item.system.damageType ?? '', ...extras,
       }, { damage: damageFormula(rollData.damageDice, rollData.damageBase) }, cardOptions);
     }
+    const skill = hasSkillUse ? this.items.contents.find(candidate => candidate.id === use.skillId) : attackPrimarySkill(item, this.items);
+    const skillId = hasSkillUse ? use.skillId : item.system.primarySkillId;
+    const autoEvade = source?.type === 'weapon'
+      || (skill ? checkTypeOf(skill.system?.checkType) === 'evade' : !skillId);
+    const targets = snapshotAttackTargets(autoEvade);
+    if (targets.length) cardOptions.attackTargets = targets;
     return postCard(this, {
       name,
       tag: game.i18n.localize('DCC.Roll.ToHit'),
@@ -299,6 +310,10 @@ export default class DCCActor extends foundry.documents.Actor {
     const d = item.system?.derived ?? {};
     if (!Number.isFinite(d.skillBonus)) return null;
     if (this.#casting) return null;
+    if (item.system.isAttack && !isPassiveCheck(item.system)) {
+      const targets = snapshotAttackTargets(checkTypeOf(item.system.checkType) === 'evade');
+      if (targets.length) options = { ...options, attackTargets: targets };
+    }
     this.#casting = true;
     try {
       const manaValue = this.system.mana?.value;
