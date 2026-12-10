@@ -69,6 +69,10 @@ export const cardContext = (fields = {}, results = {}) => {
   if (present(fields.advantage)) ctx.advantage = safe(fields.advantage);
   if (present(fields.dc)) ctx.dc = { value: safe(fields.dc) };
   if (present(fields.result)) ctx.result = safe(fields.result);
+  if (fields.targetOutcomes?.length) {
+    ctx.targetOutcomes = fields.targetOutcomes.map(({ name, result }) => ({ name: safe(name), result: safe(result) }));
+  }
+  if (present(fields.breakdown)) ctx.breakdown = safe(fields.breakdown);
   if (present(fields.penalty)) ctx.penalty = safe(fields.penalty);
   if (present(fields.note)) ctx.note = safe(fields.note);
   if (present(fields.notes)) ctx.notes = safe(fields.notes);
@@ -157,7 +161,7 @@ export const attackCardExtras = (settings = {}, attack = {}, range = attack.rang
   const rangeText = cardLine(range);
   const noteText = cardLine(htmlToText(attack.description));
   if (settings.showRangeInChat !== false && rangeText) result.range = rangeText;
-  if (settings.showNotesInChat !== false && noteText) result.notes = noteText;
+  if (settings.showNotesInChat === true && noteText) result.notes = noteText;
   return result;
 };
 

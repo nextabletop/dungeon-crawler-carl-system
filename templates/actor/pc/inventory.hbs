@@ -11,7 +11,7 @@
         <div class="dcc-doll-slot dcc-doll-slot--{{slot}}{{#if item}} filled{{/if}}">
           <span class="dcc-flabel">{{localize label}}</span>
           {{#if item}}
-          <button type="button" class="dcc-doll-occ" id="{{@root.rootId}}-{{item.id}}-doll" data-item-id="{{item.id}}" data-action="editItem" data-view-only
+          <button type="button" class="dcc-doll-occ" id="{{@root.rootId}}-{{item.id}}-doll-{{slot}}" data-item-id="{{item.id}}" data-action="editItem" data-view-only
                   data-tooltip="{{localize 'DCC.Items.Edit'}}" aria-label="{{localize 'DCC.Inventory.DollSlot' slot=(localize label) name=item.name}}">{{item.name}}</button>
           {{else}}
           <span class="dcc-doll-occ dcc-doll-occ--empty">—</span>
@@ -45,32 +45,32 @@
     <ol class="dcc-ilist dcc-ilist--inventory">
       <li class="dcc-ihead">
         <span>{{localize "DCC.Sheet.Name"}}</span>
+        <span></span>
         <span>{{localize "DCC.Inventory.Quantity"}}</span>
         <span>{{localize "DCC.Inventory.Slot"}}</span>
-        <span>{{localize "DCC.Inventory.Active"}}</span>
         <span>{{localize "DCC.Inventory.Accessory"}}</span>
         <span></span>
       </li>
       {{#each inventory}}
       {{#> "systems/dungeon-crawler-carl/templates/actor/partials/item-row.hbs" idSuffix="-inv" inventoryNotes=true}}
         <span class="dcc-icell">
+          {{#if isLootBox}}1{{else}}
           <input class="dcc-iinput" type="number" step="1" id="{{@root.rootId}}-{{id}}-quantity" data-field="system.quantity" value="{{quantity}}"
                  aria-label="{{localize 'DCC.Inventory.Quantity'}}">
+          {{/if}}
         </span>
         <span class="dcc-icell">
+          {{#if isLootBox}}{{localize "DCC.Slot.pack"}}{{else}}
           <select class="dcc-iselect{{#if worn}} dcc-iselect--worn{{/if}}{{#if slotConflict}} dcc-iselect--conflict{{/if}}" id="{{@root.rootId}}-{{id}}-slot" data-field="system.slot"
                   {{#if slotConflict}}data-tooltip="{{localize 'DCC.Inventory.SlotConflict'}}"{{/if}} aria-label="{{localize 'DCC.Inventory.Slot'}}">
             {{selectOptions @root.slotOptions selected=slot localize=true}}
           </select>
-        </span>
-        <span class="dcc-icell">
-          <input class="dcc-icheck" type="checkbox" id="{{@root.rootId}}-{{id}}-active" data-field="system.active" {{checked active}}
-                 data-tooltip="{{localize 'DCC.Inventory.ActiveTooltip'}}" aria-label="{{localize 'DCC.Inventory.Active'}}">
+          {{/if}}
         </span>
         <span class="dcc-icell">
           {{#if isWeapon}}
           <i class="fa-solid fa-khanda dcc-ispell" role="img" aria-label="{{localize 'TYPES.Item.weapon'}}" data-tooltip="{{localize 'TYPES.Item.weapon'}}"></i>
-          {{else}}
+          {{else unless isLootBox}}
           <input class="dcc-icheck" type="checkbox" id="{{@root.rootId}}-{{id}}-accessory" data-field="system.accessory" {{checked accessory}}
                  data-tooltip="{{localize 'DCC.Inventory.AccessoryTooltip'}}" aria-label="{{localize 'DCC.Inventory.Accessory'}}">
           {{/if}}

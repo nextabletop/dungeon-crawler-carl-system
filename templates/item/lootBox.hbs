@@ -1,0 +1,32 @@
+<section class="dcc-item-body">
+  {{> "systems/dungeon-crawler-carl/templates/item/partials/header.hbs"}}
+  <div class="dcc-box dcc-item-section">
+    <div class="dcc-bar">{{typeLabel}}</div>
+    <div class="dcc-item-grid">
+      {{formGroup systemFields.tier value=systemSource.tier options=selectOptions.tier rootId=rootId}}
+    </div>
+  </div>
+  {{> "systems/dungeon-crawler-carl/templates/item/partials/description.hbs"}}
+  <div class="dcc-box dcc-item-section">
+    <div class="dcc-bar">{{localize "DCC.LootBox.Contents"}}</div>
+    <div class="dcc-reward-inventory">
+      {{#if canSeeContents}}
+      {{> "systems/dungeon-crawler-carl/templates/item/partials/contents.hbs"}}
+      {{else}}
+      <p class="dcc-item-empty">{{localize "DCC.LootBox.HiddenContents"}}</p>
+      {{/if}}
+      <div class="dcc-reward-actions">
+        {{#if canEditContents}}
+        <button type="button" class="dcc-addbtn" data-action="addRewardContent">
+          <i class="fa-solid fa-plus" aria-hidden="true"></i> {{localize "DCC.ItemSheet.AddContent"}}
+        </button>
+        {{/if}}
+        {{#if editable}}{{#if canOpenBox}}
+        <button type="button" class="dcc-addbtn" data-action="openLootBox">
+          <i class="fa-solid fa-box-open" aria-hidden="true"></i> {{localize "DCC.LootBox.Open"}}
+        </button>
+        {{/if}}{{/if}}
+      </div>
+    </div>
+  </div>
+</section>

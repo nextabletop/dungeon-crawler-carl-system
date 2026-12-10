@@ -11,10 +11,10 @@ import { STATS, VEHICLE_SIZE_MAX, VEHICLE_CONSTITUTION_MODIFIER_DEFAULT } from '
 import { statModifier, applyModifiers, healthBarSlotsFor } from './engine.mjs';
 import { resolveModifiers } from './modifiers.mjs';
 import { clampSlots, healthPointsFromHealthBar, maxHealthPointsFromConstitution } from './health.mjs';
-import { attackToHit, damageLabel, mobToHit, mobEvade } from './combat.mjs';
+import { attackToHit, combineDamageDice, damageFormula, damageLabel, mobToHit, mobEvade, rankDamageDie } from './combat.mjs';
 import { vehicleMove, cruiseMph } from './vehicle.mjs';
 import { idOf, isPassiveCheck } from './items.mjs';
-import { attackPrimarySkill } from './item-links.mjs';
+import { attackPrimarySkill, damageEffectMatches } from './item-links.mjs';
 
 // Entry sanitation. Accept any iterable (arrays, Sets, and Foundry's
 // EmbeddedCollection, which extends Map — for a Map, take its values, since
@@ -28,12 +28,53 @@ const cleanModifiers = (modifiers) => toList(modifiers).filter((m) => m && typeo
 const cleanItems = (items) => toList(items).filter((it) => it && idOf(it) != null);
 const itemById = items => new Map(items.map(item => [idOf(item), item]));
 
+const upgradeDamageDice = (item, rank) => (item?.system?.upgradeTiers ?? [])
+  .filter(tier => rank >= tier.rank)
+  .map(tier => String(tier.damageDie ?? '').trim())
+  .filter(Boolean)
+  .map(die => /^[+-]/.test(die) ? die : `+${die}`)
+  .join('');
+
+const upgradeRankDice = (item, rank) => {
+  const count = (item?.system?.upgradeTiers ?? [])
+    .filter(tier => rank >= tier.rank)
+    .reduce((sum, tier) => sum + (Number(tier.rankDamageDice) || 0), 0);
+  const die = rankDamageDie(rank);
+  return die ? Array.from({ length: count }, () => `+${die}`).join('') : '';
+};
+
+const splitBaseDamage = expression => {
+  const value = String(expression ?? '').trim();
+  if (!value) return { dice: '', flat: 0 };
+  const term = '(?:\\d+[dD]\\d+|\\d+)';
+  if (!new RegExp(`^\\s*[+-]?\\s*${term}(?:\\s*[+-]\\s*${term})*\\s*$`).test(value)) return null;
+  const dice = [];
+  let flat = 0;
+  for (const [, sign, text] of value.matchAll(/([+-]?)\s*(\d+[dD]\d+|\d+)/g)) {
+    if (/[dD]/.test(text)) dice.push(`${sign || (dice.length ? '+' : '')}${text}`);
+    else flat += (sign === '-' ? -1 : 1) * Number(text);
+  }
+  return Number.isSafeInteger(flat) ? { dice: combineDamageDice(dice.join('')), flat } : null;
+};
+
+const effectDamageDice = (effect, effectRank, attackRank) => {
+  const base = String(effect.system?.attackDefaults?.die ?? '').trim();
+  const tiers = (effect.system?.upgradeTiers ?? []).filter(tier => effectRank >= tier.rank);
+  const rankDie = rankDamageDie(attackRank);
+  const count = tiers.reduce((sum, tier) => sum + (Number(tier.rankDamageDice) || 0), 0);
+  return [base, upgradeDamageDice(effect, effectRank), ...Array.from({ length: count }, () => rankDie)]
+    .filter(Boolean)
+    .map(die => /^[+-]/.test(die) ? die : `+${die}`)
+    .join('');
+};
+
 // One attack row's materialized values (_engine.js:379-395).
 // `rank` is the rank the attack used (a linked skill's base rank, else its own).
 // `itemBonus`/`itemPercent` are this item's resolveModifiers buckets, keyed by
 // the modifier aspect vocabulary (`to_hit`, `damage`); the output is camelCase.
 const attackRow = ({
   statModifier, damageStatModifier = 0, rank, itemBonus, itemPercent, damageModifierDice, die, damageBonus, damageType, floor,
+  baseUpgradeDice = '', damageBuffDice = '', effectMode = '', effectRank = 0,
   hasToHit = true, mob = false, crawlerAttacks = false, mobToHitBase, mobToHitNone = false, mobNoDamage = false,
 }) => {
   const base = mob && !crawlerAttacks && mobToHitBase != null ? mobToHitBase - 10 : attackToHit(statModifier, rank, 0);
@@ -43,11 +84,25 @@ const attackRow = ({
   const damageBase = (+damageStatModifier || 0) + (+damageBonus || 0) + (itemBonus.damage || 0); // damage stays flat
   const noDamageDie = /^(none|no damage|-|—)?$/i.test(String(die ?? '').trim());
   const baseDie = noDamageDie ? '' : (die || '');
-  const damageDice = `${baseDie}${damageModifierDice || ''}`;
+  const damageDice = combineDamageDice(`${baseDie}${damageModifierDice || ''}`);
   const noDamage = (mob && mobNoDamage) || (noDamageDie && damageBase === 0 && !damageModifierDice);
+  let formula;
+  let damageEffectFormulaInvalid = false;
+  if (!noDamage && effectMode === 'powerfulStrike') {
+    const baseDamage = splitBaseDamage(`${baseDie}${baseUpgradeDice}`);
+    if (!baseDamage) damageEffectFormulaInvalid = true;
+    else {
+      const multiplied = `(${damageFormula(baseDamage.dice, 0)}) * ${effectRank}`;
+      formula = damageFormula(`${multiplied}${damageBuffDice}`, damageBase + baseDamage.flat);
+    }
+  } else if (!noDamage && effectMode === 'smush') {
+    const multiplier = effectRank >= 15 ? 4 : effectRank >= 5 ? 3 : 2;
+    formula = `(${damageFormula(damageDice, damageBase)}) * ${multiplier}`;
+  }
   return {
-    rank, hasToHit, toHit, damageBase, damageModifierDice, damageDice, noDamage,
-    damageLabel: noDamage ? '' : damageLabel(damageDice, damageBase, damageType),
+    rank, hasToHit, toHit, damageBase, damageModifierDice, damageDice, noDamage, damageEffectFormulaInvalid,
+    ...(formula ? { damageFormula: formula } : {}),
+    damageLabel: noDamage ? '' : damageLabel(formula ?? damageDice, formula ? 0 : damageBase, damageType),
     mobToHit: mob && mobToHitNone ? null : mobToHit(toHit, floor),
     mobToHitNone: mob && mobToHitNone,
   };
@@ -73,15 +128,27 @@ const deriveItemRow = (item, context) => {
 
   if (item.type === 'attack') {
     const primarySkill = attackPrimarySkill(item, items);
+    const effect = itemById(items).get(sys.damageEffectId);
+    const effectId = idOf(effect ?? {});
+    const effectRank = effect
+      ? applyModifiers(+effect.system?.rank || 0, itemBonuses[effectId]?.rank || 0, itemPercents[effectId]?.rank || 0)
+      : 0;
+    const effectAvailableFor = skill => effectRank > 0 && damageEffectMatches(effect, skill);
+    const effectDiceFor = (skill, attackRank) => effectAvailableFor(skill)
+      ? effectDamageDice(effect, effectRank, attackRank) : '';
+    const effectModeFor = skill => effectAvailableFor(skill) ? (effect.system?.damageEffectMode ?? '') : '';
     const primaryId = idOf(primarySkill ?? {});
     const rank = primarySkill
       ? applyModifiers(+primarySkill.system?.rank || 0, itemBonuses[primaryId]?.rank || 0, itemPercents[primaryId]?.rank || 0)
-      : (sys.primarySkillId ? 0 : (+sys.rank || 0));
+      : (sys.primarySkillId || sys.pendingSkillName ? 0 : (+sys.rank || 0));
     Object.assign(row, attackRow({
       statModifier: modifierFor(sys.stat), rank, itemBonus, itemPercent,
       hasToHit: (type !== 'pc' && !crawlerAttacks) || sys.stat !== '',
       damageStatModifier: type === 'pc' && STATS.includes(sys.damageStat) ? modifierFor(sys.damageStat) : 0,
-      damageModifierDice: itemDice[id]?.damage || '',
+      damageModifierDice: `${itemDice[id]?.damage || ''}${upgradeDamageDice(primarySkill, rank)}${upgradeRankDice(primarySkill, rank)}${effectDiceFor(primarySkill, rank)}`,
+      baseUpgradeDice: upgradeDamageDice(primarySkill, rank),
+      damageBuffDice: `${itemDice[id]?.damage || ''}${upgradeRankDice(primarySkill, rank)}${effectDiceFor(primarySkill, rank)}`,
+      effectMode: effectModeFor(primarySkill), effectRank,
       die: sys.die, damageBonus: sys.damageBonus, damageType: sys.damageType, floor,
       mob: type === 'mob', crawlerAttacks, mobToHitBase: sys.mobToHitBase, mobToHitNone: sys.mobToHitNone, mobNoDamage: sys.mobNoDamage,
     }));
@@ -89,6 +156,10 @@ const deriveItemRow = (item, context) => {
     row.primarySkillId = primaryId || sys.primarySkillId || '';
     row.primarySkillName = primarySkill?.name ?? '';
     row.primarySkillMissing = Boolean(sys.primarySkillId && !primarySkill);
+    row.damageEffectName = effectAvailableFor(primarySkill) ? effect.name : '';
+    row.damageEffectInvalid = Boolean(sys.damageEffectId && !row.damageEffectName);
+    row.damageEffectMode = effectModeFor(primarySkill);
+    row.damageEffectRank = row.damageEffectMode ? effectRank : 0;
     row.skillUses = (Array.isArray(sys.skillUses) ? sys.skillUses : []).map((use, index) => {
       const candidate = byId.get(use.skillId);
       const skill = ['skill', 'spell'].includes(candidate?.type) ? candidate : null;
@@ -101,7 +172,10 @@ const deriveItemRow = (item, context) => {
         statModifier: modifierFor(useStat), rank: useRank, itemBonus, itemPercent,
         hasToHit: (type !== 'pc' && !crawlerAttacks) || useStat !== '',
         damageStatModifier: type === 'pc' && STATS.includes(sys.damageStat) ? modifierFor(sys.damageStat) : 0,
-        damageModifierDice: itemDice[id]?.damage || '',
+        damageModifierDice: `${itemDice[id]?.damage || ''}${upgradeDamageDice(skill, useRank)}${upgradeRankDice(skill, useRank)}${effectDiceFor(skill, useRank)}`,
+        baseUpgradeDice: upgradeDamageDice(skill, useRank),
+        damageBuffDice: `${itemDice[id]?.damage || ''}${upgradeRankDice(skill, useRank)}${effectDiceFor(skill, useRank)}`,
+        effectMode: effectModeFor(skill), effectRank,
         die: sys.die, damageBonus: sys.damageBonus, damageType: sys.damageType, floor,
         mob: type === 'mob', crawlerAttacks, mobToHitBase: sys.mobToHitBase, mobToHitNone: sys.mobToHitNone, mobNoDamage: sys.mobNoDamage,
       });
@@ -110,6 +184,10 @@ const deriveItemRow = (item, context) => {
         label: String(use.label ?? '').trim(),
         skillId: String(use.skillId ?? ''),
         skillName: skill?.name ?? '',
+        damageEffectName: effectAvailableFor(skill) ? effect.name : '',
+        damageEffectInvalid: Boolean(sys.damageEffectId && !effectAvailableFor(skill)),
+        damageEffectMode: effectModeFor(skill),
+        damageEffectRank: effectModeFor(skill) ? effectRank : 0,
         missing: Boolean(use.skillId && !skill),
         stat: useStat,
         range: String(use.range ?? '').trim() || String(sys.range ?? '').trim(),

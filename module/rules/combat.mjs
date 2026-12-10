@@ -3,12 +3,55 @@
 // character-sheet/source/javascript/_spells.js:16.
 // No Foundry globals — see foundry/module/rules/ conventions.
 //
-// rankDamageDie is deliberately NOT ported: it is an unfinished stub in R20
-// (the Rank -> bonus-damage-die chart is UNSOURCED per _data-notes.md).
+// Core Rulebook Table 37: Rank damage dice are not base damage.
+export const rankDamageDie = rank => {
+  const value = Math.floor(Number(rank));
+  if (!Number.isFinite(value) || value < 1) return '';
+  const table = [
+    [1, '1'], [2, '1d2'], [4, '1d4'], [6, '1d6'], [8, '1d8'],
+    [10, '1d10'], [12, '1d12'], [14, '1d8+1d6'], [16, '2d8'],
+    [18, '1d10+1d8'], [20, '2d10'],
+  ];
+  return table.findLast(([minimum]) => value >= minimum)[1];
+};
 
 // To-Hit and Damage are materialized per attack so the roll-button labels ARE
 // the values (e.g. "To Hit +10", "Damage 2d8+4 Slashing").
 export const attackToHit = (statModifier, rank, misc) => (+statModifier || 0) + (+rank || 0) + (+misc || 0);
+
+export const combineDamageDice = expression => {
+  const value = String(expression ?? '');
+  const term = '(?:\\d+[dD]\\d+|\\d+)';
+  if (!new RegExp(`^\\s*[+-]?\\s*${term}(?:\\s*[+-]\\s*${term})*\\s*$`).test(value)) return value;
+
+  const terms = [];
+  const diceBySize = new Map();
+  let combined = false;
+  for (const match of value.matchAll(/([+-]?)\s*(\d+[dD]\d+|\d+)/g)) {
+    const [, sign, text] = match;
+    const die = /^(\d+)([dD])(\d+)$/.exec(text);
+    if (die && sign !== '-') {
+      const count = Number(die[1]);
+      const existing = diceBySize.get(die[3]);
+      if (!Number.isSafeInteger(count) || (existing && !Number.isSafeInteger(existing.count + count))) return value;
+      if (existing) {
+        existing.count += count;
+        combined = true;
+        continue;
+      }
+      const entry = { sign, text, count, notation: die[2], size: die[3] };
+      diceBySize.set(die[3], entry);
+      terms.push(entry);
+    } else {
+      terms.push({ sign, text });
+    }
+  }
+  if (!combined) return value;
+  return terms.map((entry, index) => {
+    const sign = entry.sign || (index ? '+' : '');
+    return `${sign}${entry.count === undefined ? entry.text : `${entry.count}${entry.notation}${entry.size}`}`;
+  }).join('');
+};
 
 export const damageLabel = (die, flat, type) => {
   const f = +flat || 0;

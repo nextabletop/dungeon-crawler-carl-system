@@ -1,5 +1,7 @@
 import { cardContext, naturalD20 } from '../rules/card.mjs';
 import { cardMessageMode } from '../rules/engine.mjs';
+import { checkDegree, optionFormula } from '../rules/check-options.mjs';
+import { attackTargetOutcomes } from './attack-targets.mjs';
 
 export { cardContext, naturalD20 };
 
@@ -49,6 +51,8 @@ const speakerImg = (speaker, actor) => {
  *   `message` is undefined if a preCreateChatMessage hook cancelled creation.
  */
 export async function postCard(actor, fields = {}, { roll, damage } = {}, options = {}) {
+  const selected = options.checkOptions ? optionFormula(roll, options.checkOptions) : null;
+  if (selected) roll = selected.formula;
   const speaker = options.speaker ?? ChatMessage.getSpeaker({ actor });
   const chosen = game.settings.get('core', 'messageMode');
   const messageMode = cardMessageMode(options.privacyOf ?? actor, chosen);
@@ -68,7 +72,25 @@ export async function postCard(actor, fields = {}, { roll, damage } = {}, option
     check: checkRoll ? { total: checkRoll.total, d20: naturalD20(checkRoll.dice) } : null,
     damage: damageRoll ? { total: damageRoll.total } : null,
   };
-  const resolved = (typeof fields === 'function') ? (fields(results) ?? {}) : fields;
+  const resolved = (typeof fields === 'function') ? (fields(results) ?? {}) : { ...fields };
+  if (selected && results.check) {
+    const { modifier, difficulty } = options.checkOptions;
+    if (options.checkOptions.mode !== 'normal') resolved.advantage = game.i18n.localize(`DCC.RollOptions.${selected.mode}`);
+    if (results.check.d20 !== null) {
+      resolved.breakdown = game.i18n.format('DCC.RollOptions.Breakdown', {
+        die: results.check.d20, base: results.check.total - results.check.d20 - modifier, modifier,
+      });
+    }
+    if (difficulty !== null) {
+      resolved.dc = difficulty;
+      if (!options.attackTargets?.length) {
+        resolved.result = game.i18n.localize(`DCC.RollOptions.Degree.${checkDegree(results.check.total, results.check.d20, difficulty)}`);
+      }
+    }
+  }
+  if (options.attackTargets?.length && results.check) {
+    resolved.targetOutcomes = attackTargetOutcomes(options.attackTargets, results.check, options.checkOptions?.difficulty);
+  }
 
   const ctx = cardContext(
     { ...resolved, characterName: speaker?.alias ?? actor.name, img: speakerImg(speaker, actor) },

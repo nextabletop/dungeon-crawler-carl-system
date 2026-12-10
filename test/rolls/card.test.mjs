@@ -23,6 +23,12 @@ describe('naturalD20', () => {
 });
 
 describe('cardContext', () => {
+  it('neutralizes inline rolls in target labels and outcomes', () => {
+    const ctx = cardContext({ targetOutcomes: [{ name: '[[1d20]]', result: '[[1d6]]' }] });
+    expect(ctx.targetOutcomes[0].name).not.toContain('[[');
+    expect(ctx.targetOutcomes[0].result).not.toContain('[[');
+  });
+
   it('flags a crit on a natural 20 while retaining the default black header', () => {
     const ctx = cardContext({ name: 'Punch', tag: 'To Hit' }, { roll: { total: 25, d20: 20 } });
     expect(ctx.crit).toBe(true);
@@ -211,19 +217,20 @@ describe('cardContext', () => {
 });
 
 describe('Attack and Spell chat extras', () => {
-  it('omits empty fields, defaults settings on, and keeps toggles independent', () => {
+  it('defaults notes off and keeps range and notes toggles independent', () => {
     const attack = { range: ' 30ft\r\n cone ', description: '<p>First</p><p>Second</p>' };
-    expect(attackCardExtras({}, attack)).toEqual({ range: '30ft · cone', notes: 'First · Second' });
-    expect(attackCardExtras({ showRangeInChat: false }, attack)).toEqual({ notes: 'First · Second' });
+    expect(attackCardExtras({}, attack)).toEqual({ range: '30ft · cone' });
+    expect(attackCardExtras({ showNotesInChat: true }, attack)).toEqual({ range: '30ft · cone', notes: 'First · Second' });
+    expect(attackCardExtras({ showRangeInChat: false, showNotesInChat: true }, attack)).toEqual({ notes: 'First · Second' });
     expect(attackCardExtras({ showNotesInChat: false }, attack)).toEqual({ range: '30ft · cone' });
     expect(attackCardExtras({}, { range: ' ', description: '<p> </p>' })).toEqual({});
   });
 
   it('prefers Spell text independently and falls back only to a populated linked Attack field', () => {
     const attack = { range: '60ft', description: '<p>Attack note</p>' };
-    expect(spellCardExtras({}, { range: '30ft', description: '<p> </p>', duration: '2\r\n rounds', cooldown: ' ' }, attack))
+    expect(spellCardExtras({ showNotesInChat: true }, { range: '30ft', description: '<p> </p>', duration: '2\r\n rounds', cooldown: ' ' }, attack))
       .toEqual({ range: '30ft', notes: 'Attack note', duration: '2 · rounds' });
-    expect(spellCardExtras({}, { range: ' ', description: '<p>Spell note</p>' }, attack))
+    expect(spellCardExtras({ showNotesInChat: true }, { range: ' ', description: '<p>Spell note</p>' }, attack))
       .toEqual({ range: '60ft', notes: 'Spell note' });
     expect(spellCardExtras({ showRangeInChat: false, showNotesInChat: false },
       { duration: '2 rounds', cooldown: 'Once' }, attack))
@@ -231,7 +238,7 @@ describe('Attack and Spell chat extras', () => {
   });
 
   it('removes unsafe description HTML, keeps input text line-safe, and neutralizes inline rolls', () => {
-    const extras = spellCardExtras({}, {
+    const extras = spellCardExtras({ showNotesInChat: true }, {
       range: ' <img src=x onerror=alert(1)> [[1d6]]\nnext ',
       description: '<p>Before [[1d20]]</p><script>bad()</script><p>&lt;img src=x&gt;</p>',
       duration: 'one\n[[2d6]]',

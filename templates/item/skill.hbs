@@ -12,6 +12,12 @@
       {{formGroup systemFields.opposedStat value=systemSource.opposedStat options=selectOptions.opposedStat rootId=rootId}}
       {{/if}}
       {{formGroup systemFields.class value=systemSource.class rootId=rootId}}
+      {{#if (eq systemSource.checkType "passive")}}
+      {{formGroup systemFields.damageEffectFor value=systemSource.damageEffectFor rootId=rootId}}
+      {{#if systemSource.damageEffectFor}}
+      {{formGroup systemFields.damageEffectMode value=systemSource.damageEffectMode options=selectOptions.damageEffectMode rootId=rootId}}
+      {{/if}}
+      {{/if}}
     </div>
     <div class="dcc-item-grid">
       {{formGroup systemFields.range value=systemSource.range rootId=rootId}}
@@ -20,8 +26,7 @@
     <div class="dcc-item-grid">
       {{formGroup systemFields.limitations value=systemSource.limitations rootId=rootId classes="dcc-item-wide"}}
     </div>
-    <div class="dcc-item-flags">
-      {{formGroup systemFields.enabled value=systemSource.enabled rootId=rootId}}
+    <div class="dcc-item-flags dcc-item-flags--skill">
       {{formGroup systemFields.isAttack value=systemSource.isAttack rootId=rootId}}
       {{#unless (eq systemSource.checkType "passive")}}
       {{formGroup systemFields.mark value=systemSource.mark rootId=rootId}}
@@ -30,11 +35,13 @@
       {{formGroup systemFields.onHotlist value=systemSource.onHotlist rootId=rootId}}
       {{/if}}
     </div>
-    {{#if systemSource.isAttack}}
+    {{#if (or systemSource.isAttack systemSource.damageEffectFor)}}
     <div class="dcc-item-grid">
       {{formGroup systemFields.attackDefaults.fields.die value=systemSource.attackDefaults.die label=(localize "DCC.Item.FIELDS.die.label") rootId=rootId}}
+      {{#if systemSource.isAttack}}
       {{formGroup systemFields.attackDefaults.fields.damageStat value=systemSource.attackDefaults.damageStat label=(localize "DCC.Item.FIELDS.damageStat.label") options=selectOptions.damageStat rootId=rootId}}
       {{formGroup systemFields.attackDefaults.fields.damageType value=systemSource.attackDefaults.damageType label=(localize "DCC.Item.FIELDS.damageType.label") rootId=rootId classes="dcc-item-wide"}}
+      {{/if}}
     </div>
     {{/if}}
   </div>

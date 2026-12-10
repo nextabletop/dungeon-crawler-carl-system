@@ -75,13 +75,16 @@ describe('chat settings UI', () => {
 });
 
 describe('Health Bar UI', () => {
-  it('exposes a nullable override to PCs and Mobs only', () => {
-    const template = readFileSync(new URL('../../templates/actor/sheet-config.hbs', import.meta.url), 'utf8');
-    expect(template).toContain('{{#if (or (eq dccType "pc") (eq dccType "mob"))}}');
-    expect(template).toContain('name="system.healthBarSlotsCustom"');
-    expect(template).toContain('value="{{systemSource.healthBarSlotsCustom}}" min="1" max="100" step="1"');
-    expect(template).toContain('name="system.healthStat"');
-    expect(template).toContain('selected=systemSource.healthStat');
+  it('moves the nullable override out of Configure Sheet and behind the editable creature Health Bar pencil', () => {
+    const config = readFileSync(new URL('../../templates/actor/sheet-config.hbs', import.meta.url), 'utf8');
+    const template = readFileSync(new URL('../../templates/actor/partials/creature-health.hbs', import.meta.url), 'utf8');
+    const css = readFileSync(new URL('../../styles/system.css', import.meta.url), 'utf8');
+    expect(config).not.toContain('name="system.healthBarSlotsCustom"');
+    expect(template).toMatch(/{{#if editable}}\s*<label class="dcc-edit-toggle"[^>]*>[\s\S]*?name="system.healthBarEdit"/);
+    expect(template).toMatch(/{{#if editable}}\s*<div class="dcc-bar-edit-fields">[\s\S]*?name="system.healthBarSlotsCustom"\s+value="{{systemSource.healthBarSlotsCustom}}" min="1" max="{{healthBarMaxOverride}}" step="1"/);
+    expect(css).toContain(':is(.dcc-creature-health, .dcc-shield):has(> .dcc-bar .dcc-edit-toggle input:checked) > .dcc-bar-edit-fields { display: flex; }');
+    expect(config).toContain('name="system.healthStat"');
+    expect(config).toContain('selected=systemSource.healthStat');
   });
 
   describe('movement controls', () => {
@@ -156,12 +159,12 @@ describe('Health Bar UI', () => {
         expect(css).toMatch(/\.dcc-pc-evade-name \{[^}]*display: flex; align-items: center;[^}]*white-space: nowrap;/);
       });
 
-      it('offers owners a persisted edit toggle for all five source fields', () => {
+      it('offers owners a persisted edit toggle for Combat fields other than AI Favor', () => {
         expect(combat).toMatch(/{{#if editable}}[\s\S]*name="system\.pcCombatEdit" {{checked systemSource\.pcCombatEdit}}[\s\S]*{{\/if}}/);
-        for (const field of ['armor', 'moveBase', 'stepBase', 'aiFavor', 'size']) {
+        for (const field of ['armor', 'moveBase', 'stepBase', 'size']) {
           expect(defenses).toContain(`name="system.${field}" value="{{systemSource.${field}}}"`);
         }
-        for (const field of ['armor', 'aiFavor', 'size']) {
+        for (const field of ['armor', 'size']) {
           expect(defenses).toContain(`class="bx dcc-pc-view-only">{{systemSource.${field}}}`);
         }
         expect(css).toContain('.dcc-pc-combat .dcc-pc-edit-only { display: none; }');
@@ -170,8 +173,13 @@ describe('Health Bar UI', () => {
         expect(css).toContain('.dcc-pc-defense-viewport { overflow-x: auto; }');
       });
 
-      it('underlines Combat inputs and gives boxed displays consistent themed borders and text', () => {
-        expect(css).toMatch(/\.dcc\.sheet\.actor\.pc \.dcc-pc-defense-grid \.dcc-fbox :is\(span, button\)\.bx:not\(\.dcc-pc-defense-buff\) \{\s*border: 1px solid var\(--d-line\);\s*color: var\(--d-ink\);/);
+      it('keeps AI Favor an underlined number input outside Combat edit mode', () => {
+        expect(defenses).toMatch(/<input class="bx" type="number"[^>]*name="system\.aiFavor" value="{{systemSource\.aiFavor}}"[^>]*{{disabled \(not editable\)}}>/);
+        expect(defenses).not.toContain('class="bx dcc-pc-view-only">{{systemSource.aiFavor}}');
+      });
+
+      it('underlines Combat inputs and leaves read-only values borderless', () => {
+        expect(css).toMatch(/\.dcc\.sheet\.actor\.pc \.dcc-pc-defense-grid \.dcc-fbox span\.bx:not\(\.dcc-pc-defense-buff\) \{\s*border: none;\s*color: var\(--d-ink\);/);
         expect(css).toMatch(/\.dcc\.sheet\.actor\.pc \.dcc-pc-defense-grid \.dcc-fbox input\.bx \{\s*border: none;\s*border-bottom: 1px solid var\(--d-line\);\s*border-radius: 0;\s*background: transparent;/);
         expect(css).toContain('.dcc-pc-defense-grid .dcc-fbox input.bx:focus-visible { outline: 2px solid var(--d-accent);');
       });
@@ -195,7 +203,7 @@ describe('Health Bar UI', () => {
         expect(css).toMatch(/\.dcc-pc-mana \{[^}]*grid-column: 9; grid-row: 1 \/ span 2; grid-template-rows: auto auto; align-self: center; gap: 2px;/);
         expect(css).toMatch(/\.dcc-pc-mana-title \{[^}]*text-align: center;/);
         expect(css).toContain('.dcc-pc-mana .dcc-mana .sep { font-size: 24px; line-height: 1; }');
-        expect(css).toMatch(/\.dcc-pc-mana \.dcc-mana \.max \{[^}]*border: 1px solid var\(--d-line\);[^}]*background: var\(--d-field\);[^}]*color: var\(--d-ink\);/);
+        expect(css).toMatch(/\.dcc-pc-mana \.dcc-mana \.max \{[^}]*border: none;[^}]*background: var\(--d-field\);[^}]*color: var\(--d-ink\);/);
       });
     });
   });
@@ -204,7 +212,7 @@ describe('Health Bar UI', () => {
     const template = readFileSync(new URL('../../templates/actor/mob/body.hbs', import.meta.url), 'utf8');
     const header = template.slice(template.indexOf('<header'), template.indexOf('</header>'));
     const abilities = template.slice(template.indexOf('{{localize "DCC.Abilities"}}'), template.indexOf('actor/partials/attack-list.hbs'));
-    const combat = template.slice(template.indexOf('<div class="dcc-mobstrip">'), template.indexOf('actor/partials/unresolved.hbs'));
+    const combat = template.slice(template.indexOf('<div class="dcc-box dcc-mob-combat">'), template.indexOf('actor/partials/unresolved.hbs'));
 
     it('places editable Level and Surprise in combat, not the header', () => {
       for (const field of ['level', 'surprise']) {
@@ -287,7 +295,7 @@ describe('Health Bar UI', () => {
     });
 
     it('places Abilities immediately after Combat and before Attacks', () => {
-      expect(template).toMatch(/actor\/partials\/unresolved\.hbs"[^}]*}}\s*<\/div>\s*<div class="dcc-box">\s*<div class="dcc-bar">{{localize "DCC\.Abilities"}}[\s\S]*?{{> "systems\/dungeon-crawler-carl\/templates\/actor\/partials\/attack-list\.hbs"/);
+      expect(template).toMatch(/actor\/partials\/unresolved\.hbs"[^}]*}}\s*<\/div>\s*<div class="dcc-box dcc-mob-abilities-card">\s*<div class="dcc-bar">\s*<span>{{localize "DCC\.Abilities"}}<\/span>[\s\S]*?{{> "systems\/dungeon-crawler-carl\/templates\/actor\/partials\/attack-list\.hbs"/);
     });
 
     it('uses a Mob-only readable type hierarchy with uppercase headings and consistent title-case labels', () => {
@@ -326,7 +334,7 @@ describe('Health Bar UI', () => {
       expect(abilities).toContain('class="dcc-mob-abilities"');
       expect(abilities).not.toContain('dcc-mob-abilities--with-mana');
       expect(abilities).toContain('class="dcc-stats" role="region" aria-label="{{localize \'DCC.Abilities\'}}" tabindex="0"');
-      expect(css).toContain('.dcc.sheet.actor .dcc-mob-abilities { position: relative; padding: 6px 8px; }');
+      expect(css).toContain('.dcc.sheet.actor .dcc-mob-abilities { padding: 6px 8px; }');
       expect(css).toContain('.dcc.sheet.actor .dcc-mob .dcc-stats { grid-template-columns: repeat(5, minmax(80px, 1fr)); gap: 8px; overflow-x: auto; padding: 0 16px 4px; }');
       expect(css).not.toContain('.dcc-mob-abilities--with-mana');
     });
@@ -359,9 +367,9 @@ describe('Health Bar UI', () => {
       expect(combat).toContain('name="system.mobCombatEdit"');
       expect(combat).toContain('class="fa-solid fa-pen-to-square" aria-hidden="true"');
       expect(itemRow).toContain('class="icon fa-solid fa-pen-to-square"');
-      expect(css).toMatch(/\.dcc-irow button\.icon:hover,\s*\.dcc\.sheet\.actor \.dcc-mob-edit \{[^}]*width: 20px;[^}]*height: 20px;[^}]*color: var\(--d-ink-dim\);/);
-      expect(css).toContain('.dcc-mob-edit input:focus-visible + i');
-      expect(css).toContain('.dcc-mob-edit input:checked + i');
+      expect(css).toMatch(/\.dcc-irow button\.icon:hover,\s*\.dcc\.sheet\.actor \.dcc-edit-toggle \{[^}]*width: 20px;[^}]*height: 20px;[^}]*color: var\(--d-ink-dim\);/);
+      expect(css).toContain('.dcc-edit-toggle input:focus-visible + i');
+      expect(css).toContain('.dcc-edit-toggle input:checked + i');
       for (const value of ['mobSurprise', 'mobEvade', 'mobMove', 'damageResistance']) {
         expect(combat).toContain(`{{system.${value}}}`);
       }
@@ -375,9 +383,14 @@ describe('Health Bar UI', () => {
       expect(css).toMatch(/\.dcc\.sheet\.actor \.dcc-mob-total \{[^}]*font-size: 26px;/);
       expect(css).toMatch(/\.dcc\.sheet\.actor \.dcc-mob-combat-grid \{[^}]*grid-auto-flow: column;[^}]*grid-auto-columns: minmax\(80px, 1fr\);[^}]*overflow-x: auto;/);
       expect(css).toMatch(/\.dcc\.sheet\.actor \.dcc-mob-combat-grid \{[^}]*gap: 2px;[^}]*padding-bottom: 4px;/);
-      expect(css).toContain(':is(.dcc-mobstrip, .dcc-mob-abilities):has(.dcc-mob-edit input:checked) .dcc-mob-edit-fields');
-      expect(css).toMatch(/:is\(\.dcc-mobstrip, \.dcc-mob-abilities\):is\(:hover, :focus-within\) \.dcc-mob-edit,\s*\.dcc\.sheet\.actor \.dcc-mob-edit:has\(input:checked\) \{ opacity: 1; \}/);
+      expect(css).toContain(':is(.dcc-mob-combat, .dcc-mob-abilities-card):has(> .dcc-bar .dcc-edit-toggle input:checked) .dcc-mob-edit-fields');
+      expect(css).toMatch(/:is\([^)]*\.dcc-shield, \.dcc-mob-combat, \.dcc-mob-abilities-card\):is\(:hover, :focus-within\) \.dcc-edit-toggle,\s*\.dcc\.sheet\.actor \.dcc-edit-toggle:has\(input:checked\) \{ opacity: 1; \}/);
       expect(css).toContain('@media (hover: none)');
+    });
+
+    it('places each Mob edit pencil in its own header, before the editable fields', () => {
+      expect(combat).toMatch(/<div class="dcc-bar">\s*<span>{{localize "DCC.Tab.combat"}}<\/span>[\s\S]*?name="system.mobCombatEdit"[^>]*>[\s\S]*?<\/label>\s*{{\/if}}\s*<\/div>\s*<div class="dcc-mobstrip">/);
+      expect(abilities).toMatch(/{{localize "DCC.Abilities"}}<\/span>[\s\S]*?name="system.mobAbilitiesEdit"[^>]*>[\s\S]*?<\/label>\s*{{\/if}}\s*<\/div>\s*<div class="dcc-mob-abilities">/);
     });
 
     it('edits Mob To-Hit on each Attack instead of showing a global target', () => {
@@ -425,16 +438,19 @@ describe('Health Bar UI', () => {
     expect(vehicle).toMatch(/<input[^>]*type="number"[^>]*min="0"[^>]*name="system\.constitutionModifier"[^>]*value="{{systemSource\.constitutionModifier}}"[^>]*placeholder="5"/);
   });
 
-  it('shows actor slot percentages below the blocks without removing the heal control', () => {
+  it('shows actor slot percentages and uses the clickable blocks instead of a separate Heal Slot button', () => {
+    const creature = readFileSync(new URL('../../templates/actor/partials/creature-health.hbs', import.meta.url), 'utf8');
     const mob = readFileSync(new URL('../../templates/actor/mob/body.hbs', import.meta.url), 'utf8');
     const pc = readFileSync(new URL('../../templates/actor/pc/vitals.hbs', import.meta.url), 'utf8');
     const vehicle = readFileSync(new URL('../../templates/actor/vehicle/body.hbs', import.meta.url), 'utf8');
     const template = readFileSync(new URL('../../templates/actor/partials/health-bar.hbs', import.meta.url), 'utf8');
     const css = readFileSync(new URL('../../styles/system.css', import.meta.url), 'utf8');
-    for (const sheet of [mob, pc, vehicle]) {
-      expect(sheet).toContain('actor/partials/health-bar.hbs"}}');
-      expect(sheet).toMatch(/<div class="dcc-box dcc-health">[\s\S]*?<div class="dcc-bar">[\s\S]*?<button[^>]*class="dcc-addbtn"[^>]*data-action="healSlot"[\s\S]*?<\/div>/);
+    for (const sheet of [mob, pc]) expect(sheet).toContain('actor/partials/creature-health.hbs"');
+    for (const card of [creature, vehicle]) {
+      expect(card).toContain('actor/partials/health-bar.hbs"}}');
+      expect(card).not.toContain('data-action="healSlot"');
     }
+    expect(vehicle).not.toContain('actor/partials/creature-health.hbs"');
     expect(template).toMatch(/<\/button>\s*<span class="dcc-hb-percent">{{slot\.percent}}%<\/span>/);
     expect(template).not.toContain('system.healthPoints');
     expect(template).not.toContain('data-action="healSlot"');
@@ -451,14 +467,15 @@ describe('Health Bar UI', () => {
       [7, '84, 56%, 29%'], [8, '98, 54%, 27%'], [9, '110, 56%, 25%'], [10, '122, 58%, 23%'],
     ]) expect(css).toContain(`.dcc-hb-slot.filled.tier-${tier} { background: hsl(${hue}); }`);
     expect(css).toContain('.dcc-health > .dcc-bar > .dcc-dying { grid-column: 1; grid-row: 1; justify-self: start; }');
-    expect(css).toContain('.dcc-health > .dcc-bar > .dcc-addbtn { grid-column: 3; grid-row: 1; justify-self: end; }');
   });
 
   it('distinguishes dead Mobs from dying Crawlers', () => {
     const mob = readFileSync(new URL('../../templates/actor/mob/body.hbs', import.meta.url), 'utf8');
     const pc = readFileSync(new URL('../../templates/actor/pc/vitals.hbs', import.meta.url), 'utf8');
-    expect(mob).toContain('{{#if health.dying}}<span class="dcc-dying">{{localize "DCC.Health.Dead"}}');
-    expect(pc).toContain('{{#if health.dying}}<span class="dcc-dying">{{localize "DCC.Health.Dying"}}');
+    const creature = readFileSync(new URL('../../templates/actor/partials/creature-health.hbs', import.meta.url), 'utf8');
+    expect(mob).toContain('dyingLabel="DCC.Health.Dead"');
+    expect(pc).toContain('dyingLabel="DCC.Health.Dying"');
+    expect(creature).toContain('{{#if health.dying}}<span class="dcc-dying">{{localize dyingLabel}}');
   });
 });
 
@@ -557,12 +574,20 @@ describe('abilityRows', () => {
   it('lets owners toggle base-score inputs with an icon-only control', () => {
     const template = readFileSync(new URL('../../templates/actor/pc/abilities.hbs', import.meta.url), 'utf8');
     const css = readFileSync(new URL('../../styles/system.css', import.meta.url), 'utf8');
-    expect(template).toMatch(/{{#if editable}}[\s\S]*?class="dcc-pc-edit-toggle dcc-pc-abilities-edit"[\s\S]*?name="system\.pcAbilitiesEdit" {{checked systemSource\.pcAbilitiesEdit}} aria-label="{{localize 'DCC\.Ability\.Edit'}}"[\s\S]*?<i class="fa-solid fa-pen-to-square" aria-hidden="true"><\/i>\s*<\/label>\s*{{\/if}}/);
+    expect(template).toMatch(/{{#if editable}}[\s\S]*?class="dcc-edit-toggle dcc-pc-abilities-edit"[\s\S]*?name="system\.pcAbilitiesEdit" {{checked systemSource\.pcAbilitiesEdit}} aria-label="{{localize 'DCC\.Ability\.Edit'}}"[\s\S]*?<i class="fa-solid fa-pen-to-square" aria-hidden="true"><\/i>\s*<\/label>\s*{{\/if}}/);
     expect(template).toContain('<span class="dcc-statenh dcc-statbase-view">{{s.base}}</span>');
     expect(template).toContain('name="system.stats.{{s.key}}.base" value="{{s.base}}"');
     expect(css).toContain('.dcc-a-abil:has(.dcc-pc-abilities-edit input:checked) .dcc-statbase { display: block; }');
     expect(css).toContain('.dcc-a-abil:has(.dcc-pc-abilities-edit input:checked) .dcc-statbase-view { display: none; }');
-    expect(css).toContain('.dcc-pc-edit-toggle:has(input:focus-visible) { outline: 2px solid var(--d-accent);');
+    expect(css).toContain('.dcc-edit-toggle input:focus-visible + i { outline: 2px solid var(--d-accent);');
+  });
+
+  it('uses the Shield Bar’s icon-only toggle in the Crawler Combat header', () => {
+    const combat = readFileSync(new URL('../../templates/actor/pc/combat.hbs', import.meta.url), 'utf8');
+    const shield = readFileSync(new URL('../../templates/actor/partials/shield-bar.hbs', import.meta.url), 'utf8');
+    for (const template of [combat, shield]) {
+      expect(template).toMatch(/{{#if editable}}\s*<label class="dcc-edit-toggle\b[^>]*>[\s\S]*?<input type="checkbox"[^>]*aria-label="[^"]+"[^>]*>\s*<i class="fa-solid fa-pen-to-square" aria-hidden="true"><\/i>\s*<\/label>\s*{{\/if}}/);
+    }
   });
 
   it('spaces Crawler ability cards and uses an underlined base input', () => {
@@ -638,6 +663,50 @@ describe('sheetItemLists', () => {
   const it_ = (id, type, name, sort, system = {}, derived = {}) => ({
     id, type, name, img: `${id}.svg`, sort, system: { ...system, derived, _source: system },
   });
+  it('labels only linked packed Weapons and retains unresolved Skill warnings', () => {
+    const attack = it_('a', 'attack', 'Bow', 0, { linkedItemIds: ['w'], pendingSkillName: 'Archery' });
+    const weapon = it_('w', 'weapon', 'Bow', 0, { linkedItemIds: ['a'], slot: 'pack' });
+    const rows = () => sheetItemLists({ attack: [attack], weapon: [weapon] }).attacks;
+    expect(rows()[0]).toMatchObject({ weaponStored: true, skillMissing: true });
+    const pc = readFileSync(new URL('../../templates/actor/partials/item-row.hbs', import.meta.url), 'utf8');
+    const mob = readFileSync(new URL('../../templates/actor/partials/attack-list.hbs', import.meta.url), 'utf8');
+    expect(pc).toContain('{{#if weaponStored}}');
+    expect(mob).toContain('{{#if weaponStored}}');
+    weapon.system.slot = 'rightHand';
+    attack.system.pendingSkillName = '';
+    expect(rows()[0]).toMatchObject({ weaponStored: false, skillMissing: false });
+  });
+  it('offers only trained, matching Damage Effects and retains a stale selection for correction', () => {
+    const { attacks } = sheetItemLists({
+      attack: [it_('a', 'attack', 'Punch', 0, { primarySkillId: 'p', damageEffectId: 'missing' }, { damageEffectInvalid: true })],
+      skill: [
+        it_('p', 'skill', 'Pugilism', 0, { rank: 6 }),
+        it_('i', 'skill', 'Iron Punch', 0, { rank: 1, damageEffectFor: 'Pugilism' }),
+        it_('u', 'skill', 'Untrained', 0, { rank: 0, damageEffectFor: 'Pugilism' }),
+        it_('w', 'skill', 'Other', 0, { rank: 1, damageEffectFor: 'Wrasslin' }),
+      ],
+    });
+    expect(attacks[0]).toMatchObject({
+      damageEffectId: 'missing', damageEffectInvalid: true,
+      damageEffects: [{ id: 'i', name: 'Iron Punch' }],
+      hasDetails: true,
+    });
+  });
+  it('makes damage effect controls accessible inside collapsed Attack details even without notes', () => {
+    const skill = it_('p', 'skill', 'Pugilism', 0, { rank: 1 });
+    const effect = it_('i', 'skill', 'Iron Punch', 0, { rank: 1, damageEffectFor: 'Pugilism' });
+    const attack = it_('a', 'attack', 'Punch', 0, { primarySkillId: 'p' });
+    expect(sheetItemLists({ attack: [attack], skill: [skill, effect] }).attacks[0].hasDetails).toBe(true);
+    expect(sheetItemLists({ attack: [attack], skill: [skill] }).attacks[0].hasDetails).toBe(false);
+    attack.system.derived.damageEffectInvalid = true;
+    expect(sheetItemLists({ attack: [attack], skill: [skill] }).attacks[0].hasDetails).toBe(true);
+
+    const row = readFileSync(new URL('../../templates/actor/partials/item-row.hbs', import.meta.url), 'utf8');
+    const details = row.slice(row.indexOf('<div class="dcc-row-details"'), row.indexOf('</div>', row.indexOf('<div class="dcc-row-details"')));
+    expect(details).toContain('data-field="system.damageEffectId"');
+    expect(details).toContain('{{else if damageEffectInvalid}}');
+    expect(row.slice(0, row.indexOf('<div class="dcc-row-details"'))).not.toContain('data-field="system.damageEffectId"');
+  });
   const lists = sheetItemLists({
     attack: [
       it_('a2', 'attack', 'Zap Attack', 200, { stat: 'intelligence', linkedItemIds: ['p2'] }, { rank: 2, toHit: 3, damageLabel: '1d6+2 fire' }),
@@ -698,18 +767,18 @@ describe('sheetItemLists', () => {
     expect(attack).toContain('data-action="deleteSkillUse"');
     expect(list).toContain('data-skill-use-index="{{index}}"');
   });
-  it('uses the Spell default for magical Attack rows without replacing custom artwork', () => {
+  it('uses Attack artwork for magical and physical Attacks without replacing custom artwork', () => {
     const { attacks } = sheetItemLists({
       attack: [
-        { ...it_('a', 'attack', 'Magic Missile', 0, { linkedItemIds: ['s'] }), img: 'icons/svg/combat.svg' },
+        { ...it_('a', 'attack', 'Magic Missile', 0, { linkedItemIds: ['s'] }), img: 'icons/weapons/swords/swords-short.webp' },
         { ...it_('b', 'attack', 'Custom', 1, { primarySkillId: 's' }), img: 'custom.svg' },
-        { ...it_('c', 'attack', 'Primary Spell', 2, { primarySkillId: 's' }), img: 'icons/svg/combat.svg' },
-        { ...it_('d', 'attack', 'Physical', 3), img: 'icons/svg/combat.svg' },
+        { ...it_('c', 'attack', 'Primary Spell', 2, { primarySkillId: 's' }), img: 'icons/weapons/swords/swords-short.webp' },
+        { ...it_('d', 'attack', 'Physical', 3), img: 'icons/weapons/swords/swords-short.webp' },
       ],
       spell: [it_('s', 'spell', 'Magic Missile', 0, { linkedItemIds: ['a'] })],
     });
     expect(attacks.map(row => row.img)).toEqual([
-      'icons/svg/daze.svg', 'custom.svg', 'icons/svg/daze.svg', 'icons/svg/combat.svg',
+      'icons/weapons/swords/swords-short.webp', 'custom.svg', 'icons/weapons/swords/swords-short.webp', 'icons/weapons/swords/swords-short.webp',
     ]);
     const list = readFileSync(new URL('../../templates/actor/partials/attack-list.hbs', import.meta.url), 'utf8');
     expect(list).not.toContain('fa-wand-sparkles');
@@ -760,6 +829,10 @@ describe('sheetItemLists', () => {
     const labels = JSON.parse(readFileSync(new URL('../../lang/en.json', import.meta.url), 'utf8'));
     expect(labels.DCC.Items.StatModifier).toBe('Mod');
   });
+  it('allows wrapped damage buttons to grow without clipping their labels', () => {
+    const css = readFileSync(new URL('../../styles/system.css', import.meta.url), 'utf8');
+    expect(css).toMatch(/\.dcc-icell\.dcc-c-dmg \.dcc-rollbtn--wide \{[^}]*height: auto;[^}]*min-height: 24px;/);
+  });
   it('attack rows carry the mob static To-Hit target (derived.mobToHit)', () => {
     const { attacks } = sheetItemLists({
       attack: [
@@ -785,7 +858,7 @@ describe('sheetItemLists', () => {
     const css = readFileSync(new URL('../../styles/system.css', import.meta.url), 'utf8');
     expect(list).toContain('attackNotes=true');
     expect(itemRow).toMatch(/{{#if attackNotes}}[\s\S]*{{#if notes}}[\s\S]*class="dcc-attack-notes">{{notes}}/);
-    expect(css).toMatch(/\.dcc-ilist--attacks > \.dcc-attack-row > \.dcc-attack-notes \{[^}]*grid-area: auto;[^}]*grid-column: 1 \/ -1;/);
+    expect(css).toMatch(/\.dcc-row-details:not\(\[hidden\]\) \{[^}]*grid-column: 1 \/ -1;/);
   });
   it('displays populated Crawler Attack ranges like spell metadata, including alternate uses', () => {
     const list = readFileSync(new URL('../../templates/actor/partials/attack-list.hbs', import.meta.url), 'utf8');
@@ -800,11 +873,10 @@ describe('sheetItemLists', () => {
     expect(attacks[0].range).toBe('5 feet');
     expect(attacks[0].skillUses[0].range).toBe('20 feet');
     expect(attacks[1].range).toBe('');
-    expect(row).toMatch(/{{#if attackNotes}}\s*{{#if range}}\s*<span class="dcc-skill-summary dcc-attack-range">/);
+    expect(row).toMatch(/class="dcc-row-details"[^>]*hidden>[\s\S]*{{#if attackNotes}}[\s\S]*{{#if range}}/);
     expect(row).toContain('<strong>{{localize "DCC.Items.Range"}}:</strong> {{range}}');
-    expect(row.indexOf('dcc-attack-range')).toBeLessThan(row.indexOf('class="dcc-attack-notes"'));
-    expect(list).toMatch(/{{#unless \.\.\/\.\.\/mob}}\s*{{#if range}}\s*<span class="dcc-skill-summary dcc-attack-range">/);
-    expect(css).toMatch(/\.dcc-ilist--attacks > \.dcc-irow > \.dcc-attack-range \{[^}]*grid-area: auto;[^}]*grid-column: 1 \/ -1;/);
+    expect(list).toMatch(/{{#unless \.\.\/\.\.\/mob}}\s*{{#if range}}\s*<div class="dcc-row-details"[^>]*hidden>/);
+    expect(css).toMatch(/\.dcc-row-details:not\(\[hidden\]\) \{[^}]*grid-column: 1 \/ -1;/);
   });
   it('renders book-style Mob attack rows without a subheader', () => {
     const list = readFileSync(new URL('../../templates/actor/partials/attack-list.hbs', import.meta.url), 'utf8');
@@ -815,17 +887,17 @@ describe('sheetItemLists', () => {
     expect(list).toContain('class="dcc-iname dcc-mob-attack-name"');
     expect(list).toContain('{{localize "DCC.Mob.ToHitLabel" target=mobToHit}}');
     expect(list).toContain('<span class="dcc-mob-attack-range" data-tooltip="{{range}}">{{range}}</span>');
-    expect(list).toMatch(/{{#if notes}}\s*<span class="dcc-attack-notes">{{notes}}<\/span>\s*{{\/if}}/);
+    expect(list).toMatch(/{{#if notes}}\s*<div class="dcc-row-details"[^>]*hidden><span class="dcc-attack-notes">{{notes}}<\/span><\/div>/);
     expect(list.indexOf('dcc-attack-notes')).toBeLessThan(list.indexOf('{{#each skillUses}}'));
     expect(list).toContain('data-tooltip="{{#if ../../mob}}{{damageLabel}}{{else}}{{localize \'DCC.Roll.Damage\'}}{{/if}}"');
-    expect(css).toMatch(/\.dcc-ilist--attacks\.dcc-ilist--lean > \.dcc-mob-attack-row \{[\s\S]*?grid-template-columns: minmax\(0, 1fr\) 12px 12px;/);
-    expect(css).toMatch(/\.dcc-mob-attack-main \{[\s\S]*?grid-template-columns: 20px auto auto minmax\(0, 1fr\);/);
+    expect(css).toMatch(/\.dcc-ilist--attacks\.dcc-ilist--lean > \.dcc-mob-attack-row \{[\s\S]*?grid-template-columns: minmax\(0, 1fr\) 20px 12px;/);
+    expect(css).toMatch(/\.dcc-mob-attack-main \{[\s\S]*?grid-template-columns: auto auto minmax\(0, 1fr\);/);
     expect(list).toMatch(/class="dcc-mob-attack-damage-range">[\s\S]*?class="dcc-c-dmg">[\s\S]*?<span class="dcc-mob-attack-range"/);
     expect(css).toContain('.dcc-mob-attack-damage-range { display: flex; align-items: center; min-width: 0; gap: 6px; }');
     expect(css).toContain('.dcc-mob-attack-main .dcc-c-dmg { flex: 0 1 auto; min-width: 0; max-width: 250px; }');
     expect(css).toContain('.dcc-ilist--attacks.dcc-ilist--lean { --dcc-mob-attack-size: 11px; }');
     expect(css).toMatch(/\.dcc-mob-attack-main \.dcc-rollbtn--wide \{[^}]*display: block;[^}]*padding-inline: 4px;[^}]*font-size: var\(--dcc-mob-attack-size\);[^}]*text-transform: none;[^}]*text-overflow: ellipsis;[^}]*white-space: nowrap;/);
-    expect(css).toMatch(/:is\(\.dcc-attack-notes, \.dcc-inventory-notes, \.dcc-buff-notes\) \{[^}]*grid-area: notes;[^}]*white-space: pre-line;/);
+    expect(css).toMatch(/:is\(\.dcc-skill-notes, \.dcc-attack-notes, \.dcc-inventory-notes, \.dcc-buff-notes\) \{[^}]*white-space: pre-line;/);
   });
   it('skill rows: source rank, effective rank flag, cost for spells', () => {
     expect(lists.skills[0]).toMatchObject({ rank: 2, rankEffective: 3, rankModified: true, bonus: 4 });
@@ -879,13 +951,13 @@ describe('sheetItemLists', () => {
       ],
     });
     expect(skills[0]).toMatchObject({
-      checkType: 'opposed', opposedStat: 'charisma', isOpposed: true, isPassive: false, markable: true,
+      checkType: 'opposed', opposedStat: 'charisma', isOpposed: true, isPassive: false, mark: true,
     });
     expect(skills[1]).toMatchObject({
-      checkType: 'passive', isOpposed: false, isPassive: true, markable: false,
+      checkType: 'passive', isOpposed: false, isPassive: true, mark: true,
     });
   });
-  it('skill rows expose populated authored metadata without Notes', () => {
+  it('skill rows expose authored metadata and safe descriptions for expanded details', () => {
     const { skills, spells } = sheetItemLists({
       skill: [it_('s', 'skill', 'Crossbow', 0, {
         range: '50 feet', cooldown: 'Once per round', limitations: 'Needs bolts',
@@ -900,12 +972,13 @@ describe('sheetItemLists', () => {
       summary: [
         { label: 'DCC.Items.Range', value: '50 feet' },
         { label: 'DCC.Items.Cooldown', value: 'Once per round' },
+        { label: 'DCC.Item.FIELDS.limitations.label', value: 'Needs bolts' },
       ],
       hasSummary: true,
     });
-    expect(skills[0]).not.toHaveProperty('notes');
-    expect(spells[0]).not.toHaveProperty('notes');
-    expect(skills[0].summary.some(field => field.value === 'Needs bolts')).toBe(false);
+    expect(skills[0].notes).toBe('Rank 5: ignores cover.');
+    expect(spells[0].notes).toBe('Roots ensnare.');
+    expect(skills[0].hasDetails).toBe(true);
     expect(spells[0].summary).toEqual([
       { label: 'DCC.Items.Range', value: '30 feet' },
       { label: 'DCC.Items.Cooldown', value: 'Once per scene' },
@@ -915,11 +988,49 @@ describe('sheetItemLists', () => {
   });
   it('blank metadata and zero mana cost do not create an actor summary', () => {
     const { skills, spells } = sheetItemLists({
-      skill: [it_('s', 'skill', 'Blank', 0, { range: ' ', cooldown: '', description: '<p></p>' })],
+      skill: [
+        it_('s', 'skill', 'Blank', 0, { range: ' ', cooldown: '', description: '<p></p>' }),
+        it_('d', 'skill', 'Description only', 1, { description: '<p>First<br>second</p><script>bad()</script>' }),
+      ],
       spell: [it_('p', 'spell', 'Free', 0, { attack: {} }, { manaCostEffective: 0 })],
     });
-    expect(skills[0]).toMatchObject({ summary: [], hasSummary: false });
-    expect(spells[0]).toMatchObject({ summary: [], hasSummary: false });
+    expect(skills[0]).toMatchObject({ summary: [], hasSummary: false, hasDetails: false });
+    expect(skills[1]).toMatchObject({ summary: [], hasDetails: true, notes: 'First\nsecond' });
+    expect(spells[0]).toMatchObject({ summary: [], hasSummary: false, hasDetails: false });
+  });
+  it('shows only described upgrades unlocked by effective Rank, even without other details', () => {
+    const source = {
+      rank: 4, upgradesConverted: true, upgradeTiers: [
+        { rank: 5, description: 'First benefit.\nSecond line.' },
+        { rank: 10, description: 'Later benefit.' },
+        { rank: 1, description: '  ' },
+      ],
+    };
+    const raised = it_('raised', 'skill', 'Raised', 0, source, { rankEffective: 5 });
+    const lowered = it_('lowered', 'skill', 'Lowered', 1, { ...source, rank: 10 }, { rankEffective: 4 });
+    const spell = it_('spell', 'spell', 'Spell', 0, { ...source, rank: 10 });
+    const { skills, spells } = sheetItemLists({ skill: [raised, lowered], spell: [spell] });
+    expect(skills[0]).toMatchObject({
+      hasDetails: true, unlockedUpgrades: [{ rank: 5, description: 'First benefit.\nSecond line.' }],
+    });
+    expect(skills[1]).toMatchObject({ hasDetails: false, unlockedUpgrades: [] });
+    expect(spells[0].unlockedUpgrades).toEqual([
+      { rank: 5, description: 'First benefit.\nSecond line.' },
+      { rank: 10, description: 'Later benefit.' },
+    ]);
+    expect(source.upgradeTiers[0].description).toBe('First benefit.\nSecond line.');
+  });
+  it('shows unlocked structured damage upgrades without requiring description text', () => {
+    const skill = it_('s', 'skill', 'Needle', 0, {
+      rank: 5, upgradesConverted: true, upgradeTiers: [
+        { rank: 5, description: '', damageDie: '+1d4', rankDamageDice: 1 },
+        { rank: 10, description: '', damageDie: '+1d4' },
+      ],
+    });
+    const { skills } = sheetItemLists({ skill: [skill] });
+    expect(skills[0]).toMatchObject({
+      hasDetails: true, unlockedUpgrades: [{ rank: 5, description: '', damageDie: '+1d4', rankDamageDice: 1 }],
+    });
   });
   it('empty input -> empty lists', () => {
     expect(sheetItemLists()).toEqual({ attacks: [], skills: [], spells: [] });
@@ -927,6 +1038,12 @@ describe('sheetItemLists', () => {
 });
 
 describe('buffRows', () => {
+  it('labels the name and active toggle columns with standard list headers', () => {
+    const template = readFileSync(new URL('../../templates/actor/partials/buff-list.hbs', import.meta.url), 'utf8');
+    expect(template).toMatch(/<li class="dcc-ihead">[\s\S]*?DCC\.Sheet\.Name[\s\S]*?dcc-buff-active-heading[\s\S]*?DCC\.Inventory\.Active[\s\S]*?<\/li>\s*{{#each buffs}}/);
+    const css = readFileSync(new URL('../../styles/system.css', import.meta.url), 'utf8');
+    expect(css).toMatch(/:is\(\.dcc-icontrols, \.dcc-buff-active-heading\) \{[^}]*grid-template-columns: repeat\(3, 20px\)/);
+  });
   it('exposes safe plain-text notes for enabled and disabled effects, omitting blank descriptions', () => {
     const rows = buffRows([
       { id: 'a', name: 'Anti-Piercing', description: '<p>Negates <strong>Armor Piercing</strong>.</p><p>Second &amp; third.</p><script>bad()</script>', disabled: false },
@@ -942,8 +1059,8 @@ describe('buffRows', () => {
     });
     const template = readFileSync(new URL('../../templates/actor/partials/buff-list.hbs', import.meta.url), 'utf8');
     const css = readFileSync(new URL('../../styles/system.css', import.meta.url), 'utf8');
-    expect(template).toMatch(/{{\/if}}\s*<\/span>\s*{{#if notes}}\s*<span class="dcc-buff-notes">{{notes}}<\/span>\s*{{\/if}}\s*<\/li>/);
-    expect(css).toMatch(/\.dcc-ilist--buffs > \.dcc-irow > \.dcc-buff-notes \{[^}]*grid-area: auto;[^}]*grid-column: 1 \/ -1;/);
+    expect(template).toMatch(/class="dcc-row-details"[^>]*hidden>[\s\S]*class="dcc-buff-notes">{{notes}}/);
+    expect(css).toMatch(/\.dcc-row-details:not\(\[hidden\]\) \{[^}]*grid-column: 1 \/ -1;/);
   });
   it('orders by sort, then name, and summarises changes', () => {
     const rows = buffRows([
@@ -988,7 +1105,12 @@ describe('skill and spell authored metadata templates', () => {
   const list = readFileSync(new URL('../../templates/actor/partials/skill-list.hbs', import.meta.url), 'utf8');
   const row = readFileSync(new URL('../../templates/actor/partials/item-row.hbs', import.meta.url), 'utf8');
   const description = readFileSync(new URL('../../templates/item/partials/description.hbs', import.meta.url), 'utf8');
-  const upgrades = readFileSync(new URL('../../templates/item/upgrades.hbs', import.meta.url), 'utf8');
+  const upgrades = readFileSync(new URL('../../templates/item/upgrade-tiers.hbs', import.meta.url), 'utf8');
+
+  it('allows ordinary Skill and Spell upgrades to edit Rank damage dice', () => {
+    expect(upgrades).toContain('name="system.upgradeTiers.{{index}}.rankDamageDice"');
+    expect(upgrades).not.toContain('{{#if @root.systemSource.damageEffectFor}}');
+  });
 
   it('combines Crawler and Mob lists and preserves per-row casting and spell metadata', () => {
     const pc = readFileSync(new URL('../../templates/actor/pc/skills.hbs', import.meta.url), 'utf8');
@@ -1018,13 +1140,25 @@ describe('skill and spell authored metadata templates', () => {
   });
 
   it('renders populated actor summaries and uses the context-specific description label', () => {
-    expect(list).toContain('{{#if hasSummary}}');
-    expect(list).toContain('{{#each summary}}');
-    expect(list).not.toContain('dcc-skill-summary-notes');
-    expect(list).not.toContain('{{notes}}');
+    expect(list).toContain('skillDetails=true');
+    expect(row).toContain('{{#each summary}}');
+    expect(row).toContain('class="dcc-skill-notes">{{notes}}');
+    expect(row).toMatch(/{{#if notes}}<span class="dcc-skill-notes">{{notes}}<\/span>{{\/if}}\s*{{#each unlockedUpgrades}}[\s\S]*?{{localize "DCC.Items.Rank"}} {{rank}}:[\s\S]*?{{description}}/);
     expect(description).toContain('{{descriptionLabel}}');
-    expect(upgrades).toContain('systemFields.upgrades value=systemSource.upgrades');
+    expect(upgrades).toContain('system.upgradeTiers.{{index}}.description');
     expect(list).not.toContain('upgrades');
+  });
+
+  it('does not insert template newlines into Rank upgrade text', () => {
+    const markup = row.match(/<span class="dcc-skill-notes"><strong>{{localize "DCC\.Items\.Rank"}}[\s\S]*?<\/span>/)?.[0];
+    expect(markup).toBeDefined();
+    expect(markup).not.toContain('\n');
+    expect(markup).toContain('{{#if description}} {{description}}{{/if}}');
+  });
+
+  it('labels each Rank Upgrade description and only shows additional notes when populated', () => {
+    expect(upgrades).toMatch(/<label for="{{@root\.rootId}}-upgrade-{{index}}-description">{{localize "DCC\.Item\.FIELDS\.description\.label"}}<\/label>\s*<textarea[^>]+name="system\.upgradeTiers\.{{index}}\.description"/);
+    expect(upgrades).toMatch(/{{#if upgradeNotes}}\s*<div class="form-group dcc-upgrade-extra">[\s\S]*?name="system\.upgradeNotes"/);
   });
 
   it('displays a dash for Passive Skill and Spell Stat & Mod while keeping no-roll actions', () => {
@@ -1065,8 +1199,14 @@ describe('skill and spell authored metadata templates', () => {
     expect(css).toContain('grid-template-areas: "name rank stat type roll used ctl";');
     expect(css).toContain('"name    rank    stat    type    roll    used    ctl"');
     expect(css).toContain('grid-template-areas: "name rank type roll mods ctl";');
+  });
+
+  it('places Skill and Spell modifier toggles above Effects and keeps other flags together', () => {
+    const effects = readFileSync(new URL('../../templates/item/effects.hbs', import.meta.url), 'utf8');
+    expect(effects).toMatch(/{{#if showModifierToggle}}[\s\S]*?systemFields\.enabled value=systemSource\.enabled[\s\S]*?{{\/if}}[\s\S]*?DCC\.Effect\.Header/);
     for (const template of [skill, spell]) {
-      expect(template).toContain('systemFields.enabled value=systemSource.enabled');
+      expect(template).not.toContain('systemFields.enabled');
+      expect(template).toMatch(/dcc-item-flags--skill[\s\S]*?systemFields\.isAttack[\s\S]*?systemFields\.mark[\s\S]*?systemFields\.onHotlist/);
     }
   });
 
@@ -1082,20 +1222,45 @@ describe('inventoryView', () => {
   const itemRowTemplate = readFileSync(new URL('../../templates/actor/partials/item-row.hbs', import.meta.url), 'utf8');
   const itemSheet = readFileSync(new URL('../../module/applications/item-sheet.mjs', import.meta.url), 'utf8');
   const css = readFileSync(new URL('../../styles/system.css', import.meta.url), 'utf8');
+  it('groups Stored, Worn, and Held options and displays legacy Held items in distinct hands', () => {
+    const held = inventoryView({
+      gear: [item('g', 'gear', 'Held Charm', 0, { slot: 'held', accessory: true })],
+      weapon: [item('w', 'weapon', 'Bow', 0, { slot: 'held' })],
+    });
+    expect([...new Set(held.slotOptions.map(option => option.group))])
+      .toEqual(['DCC.SlotGroup.Stored', 'DCC.SlotGroup.Worn', 'DCC.SlotGroup.Held']);
+    expect(held.slotOptions.filter(option => option.group === 'DCC.SlotGroup.Held').map(option => option.value))
+      .toEqual(['twoHands', 'leftHand', 'rightHand']);
+    expect(held.inventory.map(row => [row.slot, row.worn, row.slotConflict]))
+      .toEqual([['rightHand', true, false], ['leftHand', true, false]]);
+    expect(held.accessories).toEqual([{ id: 'g', name: 'Held Charm' }]);
+  });
   const view = inventoryView({
     gear: [
       item('g2', 'gear', 'Ring', 200, { quantity: 1, slot: 'pack', active: true, accessory: true, onHotlist: false, description: '<p>Triggers after Evade.</p>' }),
       item('g1', 'gear', 'Helm', 100, { quantity: 1, slot: 'head', active: false, accessory: false, onHotlist: true }),
       item('g3', 'gear', 'Cap', 300, { quantity: 1, slot: 'head' }),
-      item('g4', 'gear', 'Amulet', 400, { quantity: 3, slot: 'pack', active: false, accessory: true }),
+      item('g4', 'gear', 'Amulet', 400, { quantity: 3, slot: 'feet', active: false, accessory: true }),
     ],
     weapon: [item('w1', 'weapon', 'Gauntlet', 0, { quantity: 2, slot: 'hands', active: false, onHotlist: true })],
   });
+  it('includes Loot Boxes as individual Pack items, without equipping or exposing contents', () => {
+    const box = item('box', 'lootBox', 'Silver Earth Box', 1, {
+      tier: 'silver', contents: [{ name: 'Secret reward' }],
+    });
+    const result = inventoryView({ lootBox: [box] });
+    expect(result.inventory[0]).toMatchObject({ isLootBox: true, quantity: 1, slot: 'pack', worn: false });
+    expect(result.inventory[0]).not.toHaveProperty('contents');
+    expect(result.gearSlots.every(slot => slot.item === null)).toBe(true);
+    expect(result.accessories).toEqual([]);
+  });
+
   it('inventory: gear then weapons, each in sort order', () => {
     expect(view.inventory.map(r => r.id)).toEqual(['g1', 'g2', 'g3', 'g4', 'w1']);
   });
   it('rows expose the stored inline values; accessory only for gear', () => {
-    expect(view.inventory[0]).toMatchObject({ name: 'Helm', img: 'g1.svg', quantity: 1, slot: 'head', active: false, onHotlist: true, isWeapon: false, worn: true });
+    expect(view.inventory[0]).toMatchObject({ name: 'Helm', img: 'g1.svg', quantity: 1, slot: 'head', onHotlist: true, isWeapon: false, worn: true });
+    expect(view.inventory[0]).not.toHaveProperty('active');
     expect(view.inventory[1]).toMatchObject({ accessory: true, worn: false });
     expect(view.inventory[4]).toMatchObject({ isWeapon: true, quantity: 2, slot: 'hands', worn: true });
     expect(view.inventory[4].accessory).toBeUndefined();
@@ -1105,28 +1270,39 @@ describe('inventoryView', () => {
     expect(itemSheet).toContain("['skill', 'spell', 'gear', 'weapon'].includes(this.document.type)");
     expect(inventoryTemplate).toContain('inventoryNotes=true');
     expect(itemRowTemplate).toMatch(/{{#if inventoryNotes}}[\s\S]*class="dcc-inventory-notes">{{notes}}/);
-    expect(css).toMatch(/\.dcc-ilist--inventory > \.dcc-inventory-row > \.dcc-inventory-notes \{[^}]*grid-column: 1 \/ -1;/);
+    expect(css).toMatch(/\.dcc-row-details:not\(\[hidden\]\) \{[^}]*grid-column: 1 \/ -1;/);
   });
   it('omits Hot from Crawler Inventory while retaining hotlist editing on item sheets', () => {
     expect(inventoryTemplate).not.toContain('DCC.Hotlist.Short');
     expect(inventoryTemplate).not.toContain('system.onHotlist');
-    expect(css).toContain('.dcc-ilist--inventory > li { grid-template-columns: minmax(0, 1fr) 48px 84px 44px 36px 44px; }');
+    expect(css).toContain('.dcc-ilist--inventory > li { grid-template-columns: minmax(0, 1fr) 20px 48px 84px 36px 42px; }');
     for (const type of ['gear', 'weapon']) {
       const template = readFileSync(new URL(`../../templates/item/${type}.hbs`, import.meta.url), 'utf8');
       expect(template).toContain('systemFields.onHotlist value=systemSource.onHotlist');
+      expect(template).not.toContain('systemFields.active');
+    }
+  });
+  it('uses slot controls instead of Active checkboxes on Crawler and Mob inventory', () => {
+    const mob = readFileSync(new URL('../../templates/actor/mob/body.hbs', import.meta.url), 'utf8');
+    for (const template of [inventoryTemplate, mob]) {
+      expect(template).toContain('data-field="system.slot"');
+      expect(template).not.toContain('data-field="system.active"');
     }
   });
   it('paper doll: every gear slot in order, the first item (gear before weapons) per slot', () => {
-    expect(view.gearSlots.map(s => s.slot)).toEqual(['head', 'torso', 'arms', 'hands', 'legs', 'feet']);
+    expect(view.gearSlots.map(s => s.slot)).toEqual(['head', 'torso', 'arms', 'hands', 'legs', 'feet', 'rightHand', 'leftHand']);
     expect(view.gearSlots[0]).toEqual({ slot: 'head', label: 'DCC.Slot.head', item: { id: 'g1', name: 'Helm' } });
     expect(view.gearSlots[1].item).toBeNull();
     expect(view.gearSlots[3].item).toEqual({ id: 'w1', name: 'Gauntlet' });
   });
+  it('places the hand slots beside Legs, under Arms and Hands', () => {
+    expect(css).toMatch(/"arms torso hands"\s*"leftHand legs rightHand"\s*"\.\s+feet\s+\."/);
+  });
   it('accessories: active accessory items only', () => {
-    expect(view.accessories).toEqual([{ id: 'g2', name: 'Ring' }]);
+    expect(view.accessories).toEqual([{ id: 'g4', name: 'Amulet' }]);
   });
   it('accessories cap at 10', () => {
-    const many = Array.from({ length: 12 }, (_, i) => item(`a${i}`, 'gear', `A${i}`, i, { slot: 'pack', active: true, accessory: true }));
+    const many = Array.from({ length: 12 }, (_, i) => item(`a${i}`, 'gear', `A${i}`, i, { slot: 'hands', accessory: true }));
     expect(inventoryView({ gear: many }).accessories).toHaveLength(10);
   });
   it('empty input -> empty lists, six empty slots', () => {
@@ -1472,10 +1648,10 @@ describe('isViewOnlyControl / enableViewOnlyControls', () => {
   const marked = (dataset, ...attributes) => el(['data-view-only', ...attributes], dataset);
   const root = (...els) => ({ querySelectorAll: sel => (sel === '[data-view-only]' ? els.filter(e => e.hasAttribute('data-view-only')) : []) });
 
-  it('the allow-list is the open-a-sheet actions', () => {
-    expect([...VIEW_ONLY_ACTIONS].sort()).toEqual(['editEffect', 'editItem', 'openCrew', 'openCrewing']);
+  it('the allow-list permits view-only actions', () => {
+    expect([...VIEW_ONLY_ACTIONS].sort()).toEqual(['editEffect', 'editGrantedAttack', 'editItem', 'openCrew', 'openCrewing', 'toggleRowDetails']);
   });
-  it.each(['editItem', 'editEffect', 'openCrew', 'openCrewing'])('a marked %s button qualifies', (action) => {
+  it.each(['editItem', 'editEffect', 'editGrantedAttack', 'openCrew', 'openCrewing'])('a marked %s button qualifies', (action) => {
     expect(isViewOnlyControl(marked({ action }))).toBe(true);
   });
   it('a marked crew quick-roll select qualifies', () => {

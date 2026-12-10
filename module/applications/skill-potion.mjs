@@ -1,4 +1,5 @@
 import { APP_CLASSES } from '../config.mjs';
+import { compendiumSkills } from './skill-choices.mjs';
 
 const values = collection => Array.from(collection?.contents ?? collection?.values() ?? []);
 
@@ -8,15 +9,9 @@ export async function choosePotionSkill(actor, packs) {
   const choices = values(actor.items)
     .filter(item => item.type === 'skill')
     .map(item => ({ label: game.i18n.format('DCC.SkillPotion.Owned', { name: item.name }), kind: 'owned', id: item.id }));
-  const itemPacks = values(packs).filter(pack => pack.documentName === 'Item' && pack.visible !== false);
-  const indexes = await Promise.all(itemPacks.map(pack => pack.getIndex({ fields: ['type'] })));
-  itemPacks.forEach((pack, index) => {
-    for (const entry of values(indexes[index])) {
-      if (entry.type === 'skill') choices.push({
-        label: `${entry.name} (${pack.title})`, kind: 'compendium', pack: pack.collection, id: entry._id,
-      });
-    }
-  });
+  for (const { entry, pack } of await compendiumSkills(packs)) {
+    choices.push({ label: `${entry.name} (${pack.title})`, kind: 'compendium', pack: pack.collection, id: entry._id });
+  }
   choices.sort((a, b) => a.label.localeCompare(b.label));
   const selected = await foundry.applications.api.DialogV2.wait({
     window: { title: game.i18n.localize('DCC.SkillPotion.ChooseSkill') },

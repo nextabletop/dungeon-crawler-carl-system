@@ -1,13 +1,23 @@
-import { SYSTEM_ID, STATS, CHECK_TYPES, ITEM_SLOTS, GUNNER_SLOTS, APP_CLASSES } from '../config.mjs';
+import { SYSTEM_ID, STATS, CHECK_TYPES, ITEM_SLOT_OPTIONS, GUNNER_SLOTS, APP_CLASSES, LOOT_BOX_TIERS } from '../config.mjs';
 import { itemModels } from '../data/item/_module.mjs';
 import { DCC_CHANGE_TYPE, describeChange } from '../effects/dcc-change.mjs';
 import { enableViewOnlyControls, isBlankHTML } from './sheet-rows.mjs';
-import { attackSource, effectiveAttackRank, itemLinkState } from '../rules/item-links.mjs';
+import { attackSkillMissing, attackSource, createGrantedAttack, effectiveAttackRank, grantedAttack, itemLinkState, pendingWeaponSkillName } from '../rules/item-links.mjs';
+import { compendiumSkills } from './skill-choices.mjs';
+import { upgradeTierRows } from '../rules/upgrade-tiers.mjs';
+import { rewardContentUuids, unlinkedRewardItems, canClaimRewards, isClaimableContent } from '../rules/achievements.mjs';
+import { canOpenLootBox, openLootBox } from '../rules/loot-boxes.mjs';
+import { inventorySlots } from '../rules/inventory.mjs';
+
+export { upgradeTierRows } from '../rules/upgrade-tiers.mjs';
 
 const { HandlebarsApplicationMixin } = foundry.applications.api;
 
-/** Partials shared by the per-type item templates (header, description). */
-const ITEM_PARTIALS = ['header', 'description'].map(p => `systems/${SYSTEM_ID}/templates/item/partials/${p}.hbs`);
+/** Partials shared by the per-type item templates. */
+const ITEM_PARTIALS = ['header', 'description', 'contents'].map(p => `systems/${SYSTEM_ID}/templates/item/partials/${p}.hbs`);
+
+const canEditContents = sheet => sheet.isEditable
+  && (sheet.document.type === 'achievement' || (sheet.document.type === 'lootBox' && game.user.isGM));
 
 /**
  * <select> options ({value, label} lang keys) for the item fields that have choices. Arrays, not
@@ -19,14 +29,53 @@ const OPTION_KEYS = Object.freeze({
   damageStat: ['', ...STATS].map(v => ({ value: v, label: v ? `DCC.Stat.${v}` : 'DCC.None' })),
   checkType: CHECK_TYPES.map(v => ({ value: v, label: `DCC.CheckType.${v}` })),
   opposedStat: ['', ...STATS].map(v => ({ value: v, label: v ? `DCC.Stat.${v}` : 'DCC.None' })),
-  slot: ITEM_SLOTS.map(v => ({ value: v, label: `DCC.Slot.${v}` })),
+  slot: ITEM_SLOT_OPTIONS,
   gunnerSlot: ['', ...GUNNER_SLOTS].map(v => ({ value: v, label: `DCC.Vehicle.GunnerSlot.${v || 'none'}` })),
+  tier: LOOT_BOX_TIERS.map(value => ({ value, label: `DCC.LootBox.Tier.${value || 'generic'}` })),
+  damageEffectMode: ['', 'powerfulStrike', 'smush', 'skullcracker'].map(value => ({
+    value, label: `DCC.ItemSheet.DamageEffectMode.${value || 'normal'}`,
+  })),
+  attackKind: ['', 'melee', 'ranged'].map(value => ({
+    value, label: `DCC.ItemSheet.AttackKind.${value || 'automatic'}`,
+  })),
 });
+
+export function refreshUpgradeTierStatuses(actor) {
+  for (const app of foundry.applications.instances.values()) {
+    if (!(app instanceof DCCItemSheet) || !app.rendered || app.document.parent !== actor
+      || !['skill', 'spell'].includes(app.document.type)) continue;
+    const tiers = upgradeTierRows(app.document.system);
+    for (const status of app.element.querySelectorAll('[data-upgrade-tier-status]')) {
+      const tier = tiers[Number(status.dataset.upgradeTierStatus)];
+      if (tier) status.textContent = game.i18n.localize(
+        tier.unlocked ? 'DCC.ItemSheet.UpgradeUnlocked' : 'DCC.ItemSheet.UpgradeLocked',
+      );
+    }
+  }
+}
+
+export function registerUpgradeTierHooks() {
+  const pending = new Set();
+  const schedule = document => {
+    let actor = document;
+    while (actor && actor.documentName !== 'Actor') actor = actor.parent;
+    if (!actor || pending.has(actor)) return;
+    pending.add(actor);
+    setTimeout(() => {
+      pending.delete(actor);
+      refreshUpgradeTierStatuses(actor);
+    }, 0);
+  };
+  Hooks.on('updateActor', schedule);
+  for (const type of ['Item', 'ActiveEffect']) {
+    for (const action of ['create', 'update', 'delete']) Hooks.on(`${action}${type}`, schedule);
+  }
+}
 
 /**
  * Item sheet: one part per item type (its fields in DCC boxes; labels, hints and placeholders
  * come from DCC.Item.FIELDS via BaseItemModel.LOCALIZATION_PREFIXES), a shared modifiers list,
- * and a Skill/Spell-only Upgrades editor.
+ * and Skill/Spell rank upgrades.
  */
 export default class DCCItemSheet extends HandlebarsApplicationMixin(foundry.applications.sheets.ItemSheet) {
   static DEFAULT_OPTIONS = {
@@ -39,8 +88,17 @@ export default class DCCItemSheet extends HandlebarsApplicationMixin(foundry.app
       editEffect: DCCItemSheet.#onEditEffect,
       deleteEffect: DCCItemSheet.#onDeleteEffect,
       linkAttack: DCCItemSheet.#onLinkAttack,
+      editGrantedAttack: DCCItemSheet.#onEditGrantedAttack,
+      setWeaponSkill: DCCItemSheet.#onSetWeaponSkill,
       addSkillUse: DCCItemSheet.#onAddSkillUse,
       deleteSkillUse: DCCItemSheet.#onDeleteSkillUse,
+      addUpgradeTier: DCCItemSheet.#onAddUpgradeTier,
+      deleteUpgradeTier: DCCItemSheet.#onDeleteUpgradeTier,
+      addRewardContent: DCCItemSheet.#onAddRewardContent,
+      deleteRewardContent: DCCItemSheet.#onDeleteRewardContent,
+      unlinkRewardContent: DCCItemSheet.#onUnlinkRewardContent,
+      claimRewards: DCCItemSheet.#onClaimRewards,
+      openLootBox: DCCItemSheet.#onOpenLootBox,
     },
   };
 
@@ -48,17 +106,20 @@ export default class DCCItemSheet extends HandlebarsApplicationMixin(foundry.app
     ...Object.fromEntries(Object.keys(itemModels).map(type => [type, {
       template: `systems/${SYSTEM_ID}/templates/item/${type}.hbs`, templates: ITEM_PARTIALS, scrollable: [''],
     }])),
+    upgradeTiers: { template: `systems/${SYSTEM_ID}/templates/item/upgrade-tiers.hbs` },
     effects: { template: `systems/${SYSTEM_ID}/templates/item/effects.hbs` },
-    upgrades: { template: `systems/${SYSTEM_ID}/templates/item/upgrades.hbs` },
   };
 
   /** Render the current item type, shared effects, and Skill/Spell-only Upgrades parts. */
   _configureRenderParts(options) {
     const parts = super._configureRenderParts(options);
     for (const id of Object.keys(parts)) {
-      if ((id !== this.document.type) && (id !== 'effects') && (id !== 'upgrades')) delete parts[id];
+      if ((id !== this.document.type) && (id !== 'effects') && (id !== 'upgradeTiers')) delete parts[id];
     }
-    if (!['skill', 'spell'].includes(this.document.type)) delete parts.upgrades;
+    if (!['skill', 'spell'].includes(this.document.type)) {
+      delete parts.upgradeTiers;
+    }
+    if (['achievement', 'lootBox'].includes(this.document.type)) delete parts.effects;
     return parts;
   }
 
@@ -66,20 +127,28 @@ export default class DCCItemSheet extends HandlebarsApplicationMixin(foundry.app
   async _prepareContext(options) {
     const context = await super._prepareContext(options);
     const system = this.document.system;
-    const systemSource = system._source;
+    let systemSource = system._source;
+    if (systemSource.slot === 'held') {
+      const items = this.document.parent?.items?.contents ?? [this.document];
+      systemSource = { ...systemSource, slot: inventorySlots(items).get(this.document.id) };
+    }
     const systemFields = system.schema.fields;
     // Templates bind systemSource (stored values) so submitOnChange never writes derived/AE-modified values back.
     const selectOptions = Object.fromEntries(Object.entries(OPTION_KEYS).map(([field, options]) => [field,
-      options.map(({ value, label }) => ({ value, label: game.i18n.localize(label) }))]));
+      options.map(({ value, label, group }) => ({
+        value, label: game.i18n.localize(label), ...(group ? { group: game.i18n.localize(group) } : {}),
+      }))]));
     const description = systemSource.description ?? '';
     const descriptionHTML = await foundry.applications.ux.TextEditor.implementation.enrichHTML(description, {
       relativeTo: this.document, secrets: this.document.isOwner, rollData: this.document.getRollData(),
     });
-    const upgrades = systemSource.upgrades ?? '';
-    const upgradesHTML = await foundry.applications.ux.TextEditor.implementation.enrichHTML(upgrades, {
-      relativeTo: this.document, secrets: this.document.isOwner, rollData: this.document.getRollData(),
-    });
     const ownedItems = this.document.parent?.items?.contents ?? [];
+    const linkedAttack = ['weapon', 'spell'].includes(this.document.type)
+      ? grantedAttack(this.document, ownedItems) : null;
+    const sourceAttack = ['weapon', 'spell'].includes(this.document.type) ? {
+      owned: Boolean(this.document.parent?.items),
+      linked: Boolean(linkedAttack),
+    } : null;
     const effects = this.document.effects.contents.map(effect => ({
       id: effect.id,
       name: effect.name,
@@ -95,6 +164,26 @@ export default class DCCItemSheet extends HandlebarsApplicationMixin(foundry.app
       ['', game.i18n.localize('DCC.None')],
       ...skillItems.map(item => [item.id, `${item.name} (${game.i18n.localize(CONFIG.Item.typeLabels[item.type] ?? item.type)})`]),
     ]);
+    if (this.document.type === 'weapon') {
+      if (linkedAttack) {
+        const primaryId = linkedAttack.system?.primarySkillId ?? '';
+        const missing = attackSkillMissing(linkedAttack, ownedItems);
+        sourceAttack.skillId = missing && !primaryId ? '__pending__' : primaryId;
+        sourceAttack.skillMissing = missing;
+        sourceAttack.pendingName = pendingWeaponSkillName(linkedAttack, ownedItems);
+        sourceAttack.skillOptions = {
+          ...skillOptions,
+          ...(missing && primaryId ? { [primaryId]: game.i18n.format('DCC.ItemSheet.MissingSkillOption', { id: primaryId }) } : {}),
+          ...(missing && !primaryId ? { __pending__: game.i18n.format('DCC.ItemSheet.PendingWeaponSkill', { skill: sourceAttack.pendingName }) } : {}),
+        };
+      } else {
+        const world = Array.from(game.items?.contents ?? game.items?.values?.() ?? [])
+          .filter(item => item.type === 'skill' && item.visible !== false);
+        const indexed = await compendiumSkills(game.packs);
+        sourceAttack.skillNames = [...new Set([...world.map(item => item.name), ...indexed.map(({ entry }) => entry.name)])]
+          .filter(Boolean).sort((a, b) => a.localeCompare(b));
+      }
+    }
     const storedPrimarySkillId = systemSource.primarySkillId ?? '';
     const primarySkillMissing = Boolean(storedPrimarySkillId && !skillItems.some(item => item.id === storedPrimarySkillId));
     const attackLink = this.document.type === 'attack' ? {
@@ -107,13 +196,13 @@ export default class DCCItemSheet extends HandlebarsApplicationMixin(foundry.app
           .map(item => [item.id, `${item.name} (${game.i18n.localize(CONFIG.Item.typeLabels[item.type] ?? item.type)})`]),
       ]),
       rank: effectiveAttackRank(this.document, ownedItems),
-      rankLinked: Boolean(storedPrimarySkillId || ['skill', 'spell'].includes(source?.type)),
+      rankLinked: Boolean(storedPrimarySkillId || systemSource.pendingSkillName || ['skill', 'spell'].includes(source?.type)),
       staleIds: linkState.staleIds,
       asymmetricNames: linkState.asymmetric.map(item => item.name),
       primarySkillId: source?.type === 'spell'
         ? source.id
         : (storedPrimarySkillId || (source?.type === 'skill' ? source.id : '')),
-      primarySkillMissing: source?.type === 'spell' ? false : primarySkillMissing,
+      primarySkillMissing: source?.type === 'spell' ? false : attackSkillMissing(this.document, ownedItems),
       primarySkillLocked: source?.type === 'spell',
       skillOptions: {
         ...skillOptions,
@@ -132,11 +221,14 @@ export default class DCCItemSheet extends HandlebarsApplicationMixin(foundry.app
         };
       }),
     } : null;
+    const contents = ['achievement', 'lootBox'].includes(this.document.type)
+      ? await this.#contentsContext(systemSource) : {};
     return Object.assign(context, {
       system,
       systemSource,
       systemFields,
       selectOptions,
+      showModifierToggle: ['skill', 'spell'].includes(this.document.type),
       showHotlist: this.document.parent?.type !== 'mob',
       showMobToHit: this.document.type === 'attack' && (!this.document.parent || this.document.parent.type === 'mob'),
       showMobToHitBase: !this.document.parent?.system?.mobCrawlerAttacks,
@@ -149,12 +241,38 @@ export default class DCCItemSheet extends HandlebarsApplicationMixin(foundry.app
       ),
       descriptionHTML,
       descriptionEmpty: isBlankHTML(description),
-      upgradesHTML,
-      upgradesEmpty: isBlankHTML(upgrades),
+      upgradeTiers: ['skill', 'spell'].includes(this.document.type) ? upgradeTierRows(system) : [],
+      upgradeNotes: systemSource.upgradeNotes ?? '',
       effects,
       attackLink,
+      sourceAttack,
+      ...contents,
       config: CONFIG.DCC,
     });
+  }
+
+  /** Shared Achievement rewards and GM-only Loot Box contents. */
+  async #contentsContext(systemSource) {
+    const enrich = text => foundry.applications.ux.TextEditor.implementation.enrichHTML(text, {
+      relativeTo: this.document, secrets: this.document.isOwner, rollData: this.document.getRollData(),
+    });
+    const reward = systemSource.reward ?? '';
+    const canSeeContents = this.document.type === 'achievement' || game.user.isGM;
+    const rewardContents = await Promise.all((canSeeContents ? systemSource.contents ?? [] : []).map(async (entry, index) => ({
+      index,
+      name: entry.name ?? '',
+      uuid: entry.uuid,
+      link: entry.uuid ? await enrich(`@UUID[${entry.uuid}]`) : '',
+    })));
+    return {
+      rewardHTML: await enrich(reward),
+      rewardEmpty: isBlankHTML(reward),
+      rewardContents,
+      canSeeContents,
+      canEditContents: canEditContents(this),
+      canOpenBox: canOpenLootBox(this.document),
+      showClaim: canClaimRewards(this.document),
+    };
   }
 
   /**
@@ -166,10 +284,14 @@ export default class DCCItemSheet extends HandlebarsApplicationMixin(foundry.app
   async _onRender(context, options) {
     await super._onRender(context, options);
     if (!this.isEditable) enableViewOnlyControls(this.element);
-    for (const field of ['description', 'upgrades']) {
-      const section = this.element.querySelector(`.dcc-item-${field}`);
-      const label = section?.querySelector('.dcc-bar');
-      section?.querySelector('prose-mirror')?.setAttribute('aria-labelledby', label?.id ?? '');
+    const section = this.element.querySelector('.dcc-item-description');
+    const label = section?.querySelector('.dcc-bar');
+    section?.querySelector('prose-mirror')?.setAttribute('aria-labelledby', label?.id ?? '');
+    if (canEditContents(this)) {
+      new foundry.applications.ux.DragDrop.implementation({
+        dropSelector: '.dcc-reward-content',
+        callbacks: { drop: this.#onDropRewardContent.bind(this) },
+      }).bind(this.element);
     }
   }
 
@@ -183,7 +305,7 @@ export default class DCCItemSheet extends HandlebarsApplicationMixin(foundry.app
   async _onFirstRender(context, options) {
     await super._onFirstRender(context, options);
     this.element.addEventListener('close', event => {
-      if (event.target.matches?.('.dcc-item-description prose-mirror, .dcc-item-upgrades prose-mirror')) this.render();
+      if (event.target.matches?.('.dcc-item-description prose-mirror, .dcc-item-rewards prose-mirror')) this.render();
     });
   }
 
@@ -211,7 +333,7 @@ export default class DCCItemSheet extends HandlebarsApplicationMixin(foundry.app
     try {
       const formData = new foundry.applications.ux.FormDataExtended(this.form);
       delete formData.object['system.description'];
-      delete formData.object['system.upgrades'];
+      if (this.document.type === 'achievement') delete formData.object['system.reward'];
       const submitData = this._prepareSubmitData(null, this.form, formData);
       await this._processSubmitData(null, this.form, submitData);
       return true;
@@ -259,6 +381,42 @@ export default class DCCItemSheet extends HandlebarsApplicationMixin(foundry.app
     }
   }
 
+  static async #onEditGrantedAttack() {
+    if (!['weapon', 'spell'].includes(this.document.type)) return;
+    if (this.isEditable && !(await this._flushItemForm())) return;
+    if (this.document.type === 'spell' && !this.document.system.isAttack) return;
+    try {
+      let attack = grantedAttack(this.document, this.document.parent?.items);
+      if (!attack) {
+        if (!this.isEditable) throw new Error(game.i18n.localize('DCC.ItemSheet.AttackUnavailable'));
+        attack = await createGrantedAttack(this.document);
+      }
+      await attack.sheet.render({ force: true });
+      this.render();
+    } catch (error) {
+      ui.notifications.error(error, { console: true });
+    }
+  }
+
+  static async #onSetWeaponSkill() {
+    if (this.document.type !== 'weapon' || !this.isEditable) return;
+    const selected = this.element.querySelector('[data-weapon-skill]')?.value;
+    if (selected === undefined || selected === '__pending__') return;
+    if (!(await this._flushItemForm())) return;
+    try {
+      const items = this.document.parent?.items?.contents ?? [];
+      const attack = grantedAttack(this.document, items);
+      if (!attack) throw new Error(game.i18n.localize('DCC.ItemSheet.AttackUnavailable'));
+      if (selected && !items.some(item => item.id === selected && ['skill', 'spell'].includes(item.type))) {
+        throw new Error(game.i18n.localize('DCC.ItemSheet.MissingPrimarySkill'));
+      }
+      await attack.update({ 'system.primarySkillId': selected, 'system.pendingSkillName': '' });
+      this.render();
+    } catch (error) {
+      ui.notifications.error(error, { console: true });
+    }
+  }
+
   /** Add one alternate Skill Use to this Attack. @this {DCCItemSheet} */
   static async #onAddSkillUse() {
     if (this.document.type !== 'attack' || !(await this._flushItemForm())) return;
@@ -273,5 +431,121 @@ export default class DCCItemSheet extends HandlebarsApplicationMixin(foundry.app
     const uses = Array.from(this.document.system?._source?.skillUses ?? this.document.system?.skillUses ?? []);
     if (!Number.isInteger(index) || index < 0 || index >= uses.length) return;
     await this.document.update({ 'system.skillUses': uses.filter((_use, useIndex) => useIndex !== index) });
+  }
+
+  static async #onAddUpgradeTier() {
+    if (!['skill', 'spell'].includes(this.document.type) || !(await this._flushItemForm())) return;
+    const tiers = Array.from(this.document.system._source.upgradeTiers ?? []);
+    const rank = [5, 10, 15].find(value => !tiers.some(tier => tier.rank === value))
+      ?? Math.max(...tiers.map(tier => tier.rank), 0) + 5;
+    await this.document.update({ 'system.upgradeTiers': [...tiers, { rank, description: '' }] });
+  }
+
+  static async #onDeleteUpgradeTier(_event, target) {
+    if (!['skill', 'spell'].includes(this.document.type) || !(await this._flushItemForm())) return;
+    const index = Number(target.dataset.upgradeTierIndex);
+    const tiers = Array.from(this.document.system._source.upgradeTiers ?? []);
+    if (!Number.isInteger(index) || index < 0 || index >= tiers.length) return;
+    await this.document.update({ 'system.upgradeTiers': tiers.filter((_tier, tierIndex) => tierIndex !== index) });
+  }
+
+  /** @this {DCCItemSheet} */
+  static async #onAddRewardContent() {
+    if (!canEditContents(this) || !(await this._flushItemForm())) return;
+    const contents = Array.from(this.document.system._source.contents ?? []);
+    await this.document.update({ 'system.contents': [...contents, { name: '', uuid: '' }] });
+  }
+
+  /** Remove one reward content row. @this {DCCItemSheet} */
+  static async #onDeleteRewardContent(_event, target) {
+    if (!canEditContents(this) || !(await this._flushItemForm())) return;
+    const index = Number(target.dataset.contentIndex);
+    const contents = Array.from(this.document.system._source.contents ?? []);
+    if (!Number.isInteger(index) || index < 0 || index >= contents.length) return;
+    await this.document.update({ 'system.contents': contents.filter((_entry, entryIndex) => entryIndex !== index) });
+  }
+
+  /** Keep the reward name when removing its optional Item link. @this {DCCItemSheet} */
+  static async #onUnlinkRewardContent(_event, target) {
+    if (!canEditContents(this) || !(await this._flushItemForm())) return;
+    const index = Number(target.dataset.contentIndex);
+    const contents = Array.from(this.document.system._source.contents ?? []);
+    if (!Number.isInteger(index) || index < 0 || index >= contents.length) return;
+    contents[index] = { ...contents[index], uuid: '' };
+    await this.document.update({ 'system.contents': contents });
+  }
+
+  /** An Item dropped on a reward content row links it as that row's content. */
+  async #onDropRewardContent(event) {
+    if (!canEditContents(this)) return;
+    const row = event.target?.closest('[data-content-index]');
+    if (!row) return;
+    const data = foundry.applications.ux.TextEditor.implementation.getDragEventData(event);
+    if (data?.type !== 'Item' || !data.uuid) return;
+    const item = await fromUuid(data.uuid);
+    if (!isClaimableContent(item) || item.uuid === this.document.uuid) {
+      ui.notifications.warn(game.i18n.localize('DCC.ItemSheet.InvalidContent'));
+      return;
+    }
+    if (!(await this._flushItemForm())) return;
+    const index = Number(row.dataset.contentIndex);
+    const contents = Array.from(this.document.system._source.contents ?? []);
+    if (!Number.isInteger(index) || index < 0 || index >= contents.length) return;
+    contents[index] = {
+      ...contents[index],
+      name: contents[index].name?.trim() ? contents[index].name : item.name,
+      uuid: item.uuid,
+    };
+    await this.document.update({ 'system.contents': contents });
+  }
+
+  /** In-flight Claim Rewards (a second click while one runs is dropped). */
+  #claiming = false;
+
+  static async #onOpenLootBox() {
+    try {
+      if (this.document.type !== 'lootBox' || !(await this._flushItemForm())) return;
+      await openLootBox(this.document);
+    } catch (error) {
+      ui.notifications.error(error, { console: true });
+    }
+  }
+
+  /** Grant named and linked rewards to the owning Crawler, once. @this {DCCItemSheet} */
+  static async #onClaimRewards() {
+    if (this.#claiming) return;
+    this.#claiming = true;
+    try {
+      await this.#claimRewards();
+    } catch (err) {
+      ui.notifications.error(err, { console: true });
+    } finally {
+      this.#claiming = false;
+    }
+  }
+
+  async #claimRewards() {
+    if (this.document.type !== 'achievement' || !(await this._flushItemForm())) return;
+    if (!canClaimRewards(this.document) || !this.isEditable) return;
+    const actor = this.document.parent;
+    const payloads = unlinkedRewardItems(this.document.system._source);
+    const missing = [];
+    for (const uuid of rewardContentUuids(this.document.system._source)) {
+      const item = await fromUuid(uuid);
+      if (!isClaimableContent(item)) {
+        missing.push(uuid);
+        continue;
+      }
+      payloads.push(game.items.fromCompendium(item, { clearFolder: true, clearOwnership: true }));
+    }
+    if (missing.length) {
+      ui.notifications.warn(game.i18n.format('DCC.ItemSheet.MissingContents', { ids: missing.join(', ') }));
+    }
+    if (!payloads.length) return;
+    await actor.createEmbeddedDocuments('Item', payloads);
+    await this.document.update({ 'system.claimed': true });
+    ui.notifications.info(game.i18n.format('DCC.ItemSheet.RewardsClaimedNotice', {
+      count: payloads.length, name: actor.name,
+    }));
   }
 }

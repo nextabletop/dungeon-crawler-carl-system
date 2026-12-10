@@ -19,10 +19,8 @@
   </span>
   {{#unless lean}}
   <span class="dcc-icell dcc-c-used">
-    {{#if markable}}
     <input class="dcc-icheck dcc-used-check" type="checkbox" id="{{@root.rootId}}-{{id}}-mark" data-field="system.mark" {{checked mark}}
            data-tooltip="{{localize 'DCC.Items.MarkTooltip'}}" aria-label="{{localize 'DCC.Items.Mark'}}">
-    {{/if}}
   </span>
   {{/unless}}
   {{#if lean}}
@@ -31,22 +29,16 @@
            data-tooltip="{{localize 'DCC.Items.EnabledTooltip'}}" aria-label="{{localize 'DCC.Items.Enabled'}}">
   </span>
   {{/if}}
-  {{#if hasSummary}}
-  <span class="dcc-skill-summary">
-    {{#if summary.length}}
-    <span class="dcc-skill-summary-fields">
-      {{#each summary}}
-      <span class="dcc-skill-summary-field"><strong>{{localize label}}:</strong> {{value}}</span>
-      {{/each}}
-    </span>
-    {{/if}}
-  </span>
-  {{/if}}
 {{/inline}}
 <div class="dcc-box dcc-list">
   <div class="dcc-bar dcc-bar--list">
     <span>{{#if combined}}{{localize "DCC.Items.SkillsAndSpells"}}{{else if spell}}{{localize "DCC.Items.Spells"}}{{else}}{{localize "DCC.Items.Skills"}}{{/if}}</span>
     {{#if @root.editable}}
+    {{#if untrained}}
+    <button type="button" class="dcc-addbtn dcc-untrained-skill" id="{{@root.rootId}}-untrained-skill" data-action="rollUntrainedSkill" data-tooltip="{{localize 'DCC.RollOptions.Hint'}}">
+      <i class="fa-solid fa-dice-d20" inert></i> {{localize "DCC.Untrained.Title"}}
+    </button>
+    {{/if}}
     {{#if combined}}
     <button type="button" class="dcc-addbtn" id="{{@root.rootId}}-add-skill-or-spell" data-action="createSkillOrSpell">
       <i class="fa-solid fa-plus" inert></i> {{localize "DCC.Items.AddSkillOrSpell"}}
@@ -70,7 +62,7 @@
       <span class="dcc-c-ctl"></span>
     </li>
     {{#each rows}}
-    {{#> "systems/dungeon-crawler-carl/templates/actor/partials/item-row.hbs" spell=(or spell ../spell) lean=../lean}}{{> skillCells}}{{/"systems/dungeon-crawler-carl/templates/actor/partials/item-row.hbs"}}
+    {{#> "systems/dungeon-crawler-carl/templates/actor/partials/item-row.hbs" spell=(or spell ../spell) lean=../lean skillDetails=true}}{{> skillCells}}{{/"systems/dungeon-crawler-carl/templates/actor/partials/item-row.hbs"}}
     {{else}}
     <li class="dcc-iempty">{{#if combined}}{{localize "DCC.Items.NoSkillsOrSpells"}}{{else if spell}}{{localize "DCC.Items.NoSpells"}}{{else}}{{localize "DCC.Items.NoSkills"}}{{/if}}</li>
     {{/each}}

@@ -107,7 +107,304 @@ describe('rollSkill', () => {
   });
 });
 
+describe('rollUntrainedSkill', () => {
+  const makeCrawler = () => {
+    const actor = makeActor({ stats: { dexterity: { modifier: 3 }, strength: { modifier: -2 } } });
+    actor.isOwner = true;
+    actor.createEmbeddedDocuments = vi.fn();
+    return actor;
+  };
+
+  it.each([
+    ['Attack', true, 'dexterity', '2d20kl1 + 3'],
+    ['Utility', false, 'strength', '2d20kl1 - 2'],
+  ])('rolls an unowned %s Skill without adding it', async (name, isAttack, stat, formula) => {
+    const actor = makeCrawler();
+    const skill = makeItem('skill', name, { isAttack, stat, rank: 7, checkType: 'opposed', opposedStat: 'charisma' });
+    await actor.rollUntrainedSkill(skill);
+    expect(postCard.mock.calls[0][1]).toEqual({
+      name, tag: 'CHA-DCC.CheckType.opposed', advantage: 'DCC.Untrained.CardLabel',
+    });
+    expect(postCard.mock.calls[0][2]).toEqual({ roll: formula });
+    expect(actor.createEmbeddedDocuments).not.toHaveBeenCalled();
+    expect(actor.update).not.toHaveBeenCalled();
+    expect(skill.update).not.toHaveBeenCalled();
+  });
+
+  it('rejects Passive Skills, Spells, invalid Stats and Skills already owned', async () => {
+    const actor = makeCrawler();
+    const tests = [
+      makeItem('skill', 'Passive', { stat: 'dexterity', checkType: 'passive' }),
+      makeItem('spell', 'Spell', { stat: 'dexterity' }),
+      makeItem('skill', 'Invalid', { stat: 'luck' }),
+      makeItem('skill', '  owned ', { stat: 'dexterity' }),
+    ];
+    own(actor, makeItem('skill', 'Owned', { rank: 1 }));
+    for (const skill of tests) await expect(actor.rollUntrainedSkill(skill)).rejects.toThrow();
+    actor.isOwner = false;
+    await expect(actor.rollUntrainedSkill(makeItem('skill', 'Other', { stat: 'dexterity' }))).rejects.toThrow();
+    expect(postCard).not.toHaveBeenCalled();
+  });
+
+  it('reports an unavailable derived Stat modifier', async () => {
+    const actor = makeCrawler();
+    await expect(actor.rollUntrainedSkill(makeItem('skill', 'Bow', { stat: 'charisma' })))
+      .rejects.toThrow('DCC.Untrained.InvalidStat');
+    expect(postCard).not.toHaveBeenCalled();
+  });
+});
+
 describe('rollAttack', () => {
+  it('invalidates an aimed hit when the target or actor changes and respects natural 20', async () => {
+    const savedTargets = game.user.targets;
+    const savedUi = globalThis.ui;
+    globalThis.ui = { notifications: { warn: vi.fn() } };
+    const target = { document: { uuid: 'Scene.s.Token.a' }, actor: { type: 'pc', system: {} } };
+    game.user.targets = new Set([target]);
+    try {
+      const actor = makeActor();
+      const aiming = own(actor, makeItem('skill', 'Aiming', {
+        rank: 1, attackDefaults: { die: '1d4' }, upgradeTiers: [],
+      }));
+      const attack = own(actor, makeItem('attack', 'Crossbow', { attackKind: 'ranged', aimingSkillId: aiming.id }, {
+        toHit: 0, damageBase: 0, damageDice: '1d6',
+      }));
+      const options = { checkOptions: { mode: 'adv', modifier: 0, difficulty: 100 } };
+      const critical = { message: {}, check: { total: 20, dice: [{ faces: 20, results: [{ result: 20, active: true }] }] } };
+      postCard.mockResolvedValueOnce(critical);
+      await actor.rollAttack(attack, 'toHit', options);
+      target.document.uuid = 'Scene.s.Token.b';
+      expect(await actor.rollAttack(attack, 'damage')).toBeNull();
+      target.document.uuid = 'Scene.s.Token.a';
+      await actor._onUpdate({}, {}, game.user.id);
+      expect(await actor.rollAttack(attack, 'damage')).toBeNull();
+      postCard.mockResolvedValueOnce(critical);
+      await actor.rollAttack(attack, 'toHit', options);
+      await actor.rollAttack(attack, 'damage');
+      expect(postCard.mock.calls.at(-1)[2]).toEqual({ damage: '1d6+1d4' });
+    } finally { game.user.targets = savedTargets; globalThis.ui = savedUi; }
+  });
+
+  it('requires a single visible target or an explicit Difficulty for Aiming', async () => {
+    const savedTargets = game.user.targets;
+    const savedUi = globalThis.ui;
+    const warn = vi.fn();
+    globalThis.ui = { notifications: { warn } };
+    try {
+      const actor = makeActor();
+      const aiming = own(actor, makeItem('skill', 'Aiming', {
+        rank: 1, attackDefaults: { die: '1d4' }, upgradeTiers: [],
+      }));
+      const attack = own(actor, makeItem('attack', 'Bow', { attackKind: 'ranged', aimingSkillId: aiming.id }, {
+        toHit: 1, damageBase: 0, damageDice: '1d6',
+      }));
+      game.user.targets = new Set();
+      expect(await actor.rollAttack(attack)).toBeNull();
+      expect(warn).toHaveBeenLastCalledWith('DCC.Aiming.DifficultyRequired');
+      const options = { checkOptions: { mode: 'normal', modifier: 0, difficulty: 10 } };
+      postCard.mockResolvedValueOnce({ message: {}, check: { total: 11, dice: [{ faces: 20, results: [{ result: 10, active: true }] }] } });
+      await actor.rollAttack(attack, 'toHit', options);
+      await actor.rollAttack(attack, 'damage');
+      expect(postCard.mock.calls.at(-1)[2]).toEqual({ damage: '1d6+1d4' });
+      game.user.targets = new Set([{ document: { uuid: 'hidden', hidden: true } }]);
+      expect(await actor.rollAttack(attack, 'toHit', options)).toBeNull();
+      game.user.targets = new Set([{ document: { uuid: 'a' } }, { document: { uuid: 'b' } }]);
+      expect(await actor.rollAttack(attack, 'toHit', options)).toBeNull();
+    } finally { game.user.targets = savedTargets; globalThis.ui = savedUi; }
+  });
+
+  it('requires a resolved successful aimed attack before adding its damage', async () => {
+    const savedTargets = game.user.targets;
+    const savedUi = globalThis.ui;
+    const warn = vi.fn();
+    globalThis.ui = { notifications: { warn } };
+    const target = { document: { uuid: 'Scene.s.Token.t' }, actor: { type: 'mob', system: { mobEvade: 15 } } };
+    game.user.targets = new Set([target]);
+    try {
+      const actor = makeActor();
+      const bow = own(actor, makeItem('skill', 'Bow', { description: '<p>Ranged Attack, Dex</p>', checkType: 'evade' }));
+      const aiming = own(actor, makeItem('skill', 'Aiming', {
+        rank: 5, attackDefaults: { die: '1d4' }, upgradeTiers: [{ rank: 5, damageDie: '1d4' }],
+      }, { rankEffective: 5 }));
+      const attack = own(actor, makeItem('attack', 'Bow', { primarySkillId: bow.id, aimingSkillId: aiming.id }, {
+        toHit: 4, damageBase: 1, damageDice: '1d6',
+      }));
+      expect(await actor.rollAttack(attack, 'damage')).toBeNull();
+      expect(warn).toHaveBeenLastCalledWith('DCC.Aiming.SuccessRequired');
+      postCard.mockResolvedValueOnce({ message: {}, check: { total: 17, dice: [{ faces: 20, results: [{ result: 8, active: true }] }] } });
+      await actor.rollAttack(attack);
+      expect(postCard.mock.calls.at(-1)[2]).toEqual({ roll: '2d20kl1 + 9' });
+      await actor.rollAttack(attack, 'damage');
+      expect(postCard.mock.calls.at(-1)[2]).toEqual({ damage: '1d6+1d4+1d4 + 1' });
+      expect(await actor.rollAttack(attack, 'damage')).toBeNull();
+      expect(warn).toHaveBeenLastCalledWith('DCC.Aiming.SuccessRequired');
+      target.actor.system.mobEvade = undefined;
+      expect(await actor.rollAttack(attack)).toBeNull();
+      expect(warn).toHaveBeenLastCalledWith('DCC.Aiming.DifficultyRequired');
+      postCard.mockResolvedValueOnce({ message: {}, check: { total: 3, dice: [{ faces: 20, results: [{ result: 1, active: true }] }] } });
+      await actor.rollAttack(attack, 'toHit', { checkOptions: { mode: 'normal', modifier: 0, difficulty: 10 } });
+      expect(await actor.rollAttack(attack, 'damage')).toBeNull();
+      expect(warn).toHaveBeenLastCalledWith('DCC.Aiming.SuccessRequired');
+    } finally { game.user.targets = savedTargets; globalThis.ui = savedUi; }
+  });
+
+  it('blocks Skullcracker when the selected target is not the same size', async () => {
+    const savedTargets = game.user.targets;
+    const savedUi = globalThis.ui;
+    const warn = vi.fn();
+    globalThis.ui = { notifications: { warn } };
+    const target = { document: {}, actor: { system: { size: '3' } } };
+    game.user.targets = new Set([target]);
+    try {
+      const actor = makeActor({ size: 'M' });
+      const attack = own(actor, makeItem('attack', 'Noggin Nocker', {}, {
+        toHit: 4, damageBase: 0, damageDice: '2d4', damageEffectMode: 'skullcracker',
+      }));
+      expect(await actor.rollAttack(attack)).toBeNull();
+      expect(warn).toHaveBeenLastCalledWith('DCC.Skullcracker.differentSize');
+      target.actor.system.size = '4';
+      await actor.rollAttack(attack, 'damage');
+      expect(postCard.mock.calls.at(-1)[2]).toEqual({ damage: '2d4' });
+    } finally { game.user.targets = savedTargets; globalThis.ui = savedUi; }
+  });
+
+  it('snapshots selected targets for to-hit, but not damage or non-attack Skills', async () => {
+    const savedTargets = game.user.targets;
+    game.user.targets = new Set([{
+      document: { name: 'Goblin' }, actor: { type: 'mob', system: { mobEvade: 15 } },
+    }]);
+    try {
+      const actor = makeActor();
+      const attack = own(actor, makeItem('attack', 'Dagger', {}, {
+        toHit: 4, damageBase: 1, damageDice: '1d4',
+      }));
+      await actor.rollAttack(attack, 'toHit');
+      expect(postCard.mock.calls.at(-1)[3].attackTargets).toMatchObject([{ difficulty: 15 }]);
+      await actor.rollAttack(attack, 'damage');
+      expect(postCard.mock.calls.at(-1)[3]).not.toHaveProperty('attackTargets');
+      await actor.rollSkill(own(actor, makeItem('skill', 'Stealth', {}, { skillBonus: 3 })));
+      expect(postCard.mock.calls.at(-1)[3]).not.toHaveProperty('attackTargets');
+    } finally { game.user.targets = savedTargets; }
+  });
+
+  it('passes targeted attack Spells through the cast path and spends mana once', async () => {
+    const savedTargets = game.user.targets;
+    game.user.targets = new Set([{
+      document: { name: 'Goblin' }, actor: { type: 'mob', system: { mobEvade: 15 } },
+    }]);
+    try {
+      const actor = makeActor();
+      const spell = own(actor, makeItem('spell', 'Zap', {
+        isAttack: true, checkType: 'evade', enabled: true,
+      }, { skillBonus: 4, manaCostEffective: 3 }));
+      actor.update.mockImplementation(async () => {
+        game.user.targets.clear();
+        return actor;
+      });
+      await actor.castSpell(spell);
+      expect(postCard.mock.calls.at(-1)[3].attackTargets).toMatchObject([{ difficulty: 15 }]);
+      expect(actor.update).toHaveBeenCalledOnce();
+      expect(actor.update).toHaveBeenCalledWith({ 'system.mana.value': 2 });
+      game.user.targets.add({ document: { name: 'Goblin' }, actor: { type: 'mob', system: { mobEvade: 15 } } });
+      spell.system.checkType = 'opposed';
+      await actor.castSpell(spell);
+      expect(postCard.mock.calls.at(-1)[3].attackTargets).toMatchObject([{ difficulty: null }]);
+    } finally { game.user.targets = savedTargets; }
+  });
+
+  it('uses Mob Evade for a Weapon attack even when its linked Skill is opposed', async () => {
+    const savedTargets = game.user.targets;
+    game.user.targets = new Set([{
+      document: { name: 'Goblin' }, actor: { type: 'mob', system: { mobEvade: 15 } },
+    }]);
+    try {
+      const actor = makeActor();
+      const weapon = own(actor, makeItem('weapon', 'Sword'));
+      const skill = own(actor, makeItem('skill', 'Sword', { checkType: 'opposed' }, { skillBonus: 3 }));
+      const attack = own(actor, makeItem('attack', 'Sword', {
+        primarySkillId: skill.id, linkedItemIds: [weapon.id],
+      }, { toHit: 4 }));
+      weapon.system.linkedItemIds = [attack.id];
+      await actor.rollAttack(attack);
+      expect(postCard.mock.calls.at(-1)[3].attackTargets).toMatchObject([{ difficulty: 15 }]);
+    } finally { game.user.targets = savedTargets; }
+  });
+
+  it('leaves a missing Skill defense pending instead of assuming Evade', async () => {
+    const savedTargets = game.user.targets;
+    game.user.targets = new Set([{
+      document: { name: 'Goblin' }, actor: { type: 'mob', system: { mobEvade: 15 } },
+    }]);
+    try {
+      const actor = makeActor();
+      const attack = own(actor, makeItem('attack', 'Attack', { primarySkillId: 'missing' }, { toHit: 4 }));
+      await actor.rollAttack(attack);
+      expect(postCard.mock.calls.at(-1)[3].attackTargets).toMatchObject([{ difficulty: null }]);
+    } finally { game.user.targets = savedTargets; }
+  });
+
+  it('identifies a selected Damage Effect on the card and refuses a stale effect', async () => {
+    const actor = makeActor();
+    const attack = own(actor, makeItem('attack', 'Pugilism', { damageType: 'bludgeoning' }, {
+      toHit: 6, damageBase: 2, damageDice: '1d2+1d2+1d4', damageEffectName: 'Iron Punch',
+    }));
+    await actor.rollAttack(attack, 'damage');
+    expect(postCard.mock.calls[0][1].name).toBe('Pugilism - Iron Punch');
+    expect(postCard.mock.calls[0][2]).toEqual({ damage: '1d2+1d2+1d4 + 2' });
+    const savedUi = globalThis.ui;
+    globalThis.ui = { notifications: { warn: vi.fn() } };
+    try {
+      attack.system.derived.damageEffectInvalid = true;
+      expect(await actor.rollAttack(attack, 'damage')).toBeNull();
+      expect(ui.notifications.warn).toHaveBeenCalledOnce();
+      expect(postCard).toHaveBeenCalledOnce();
+    } finally { globalThis.ui = savedUi; }
+  });
+
+  it('blocks Powerful Strike rolls when the base damage expression is unsupported', async () => {
+    const savedUi = globalThis.ui;
+    const warn = vi.fn();
+    globalThis.ui = { notifications: { warn } };
+    try {
+      const actor = makeActor();
+      const attack = own(actor, makeItem('attack', 'Foot Soldier', {}, {
+        toHit: 4, damageBase: 2, damageDice: '1d4 * 2', damageEffectFormulaInvalid: true,
+      }));
+      expect(await actor.rollAttack(attack)).toBeNull();
+      expect(await actor.rollAttack(attack, 'damage')).toBeNull();
+      expect(warn).toHaveBeenCalledWith('DCC.ItemSheet.InvalidPowerfulStrikeFormula');
+      expect(postCard).not.toHaveBeenCalled();
+    } finally { globalThis.ui = savedUi; }
+  });
+
+  it('requires an eligible target for both Smush attack and damage and uses the derived formula', async () => {
+    const savedTargets = game.user.targets;
+    const savedUi = globalThis.ui;
+    const warn = vi.fn();
+    globalThis.ui = { notifications: { warn } };
+    const target = { actor: { system: { healthBarDisplay: 2, healthBarSlots: 10 } }, document: {} };
+    try {
+      const actor = makeActor();
+      const attack = own(actor, makeItem('attack', 'Foot Soldier', {}, {
+        toHit: 4, damageBase: 2, damageDice: '1d4', damageFormula: '(1d4 + 2) * 2',
+        damageEffectMode: 'smush', damageEffectRank: 1, damageEffectName: 'Smush',
+      }));
+      game.user.targets = new Set();
+      expect(await actor.rollAttack(attack)).toBeNull();
+      expect(warn).toHaveBeenCalledWith('DCC.Smush.target');
+      game.user.targets.add(target);
+      await actor.rollAttack(attack);
+      await actor.rollAttack(attack, 'damage');
+      expect(postCard.mock.calls[1][2]).toEqual({ damage: '(1d4 + 2) * 2' });
+      target.actor.system.healthBarDisplay = 3;
+      expect(await actor.rollAttack(attack, 'damage')).toBeNull();
+      expect(warn).toHaveBeenLastCalledWith('DCC.Smush.aboveThreshold');
+      expect(postCard).toHaveBeenCalledTimes(2);
+    } finally {
+      game.user.targets = savedTargets;
+      globalThis.ui = savedUi;
+    }
+  });
   it('rolls a Crawler Mob attack bonus without adding Floor', async () => {
     const mob = new DCCActor({ type: 'mob', name: 'Carl', system: { mobCrawlerAttacks: true, floor: 3 } });
     const attack = own(mob, makeItem('attack', 'Foot Soldier', {}, { toHit: 10 }));
@@ -207,12 +504,12 @@ describe('rollAttack', () => {
     });
     expect(postCard.mock.calls[0][2]).toEqual({ roll: '1d20 + 9' });
   });
-  it('an alternate Skill Use reuses the parent Attack damage', async () => {
+  it('an alternate Skill Use rolls its own unlocked damage dice', async () => {
     const actor = makeActor();
     const attack = own(actor, makeItem('attack', 'Dagger', { damageType: 'piercing' }, {
       damageBase: 2,
       damageDice: '1d4',
-      skillUses: [{ label: 'thrown', toHit: 9, range: '20ft' }],
+      skillUses: [{ label: 'thrown', toHit: 9, range: '20ft', damageBase: 2, damageDice: '1d4+1d6' }],
     }));
     await actor.rollAttack(attack, 'damage', { skillUseIndex: 0 });
     expect(postCard.mock.calls[0][1]).toEqual({
@@ -221,7 +518,26 @@ describe('rollAttack', () => {
       type: 'piercing',
       range: '20ft',
     });
-    expect(postCard.mock.calls[0][2]).toEqual({ damage: '1d4 + 2' });
+    expect(postCard.mock.calls[0][2]).toEqual({ damage: '1d4+1d6 + 2' });
+  });
+  it('uses the selected Skill Use No Damage state rather than the primary state', async () => {
+    const savedUi = globalThis.ui;
+    globalThis.ui = { notifications: { warn: vi.fn() } };
+    try {
+      const actor = makeActor();
+      const attack = own(actor, makeItem('attack', 'Aura', {}, {
+        noDamage: true, damageBase: 0, damageDice: '',
+        skillUses: [
+          { noDamage: false, damageBase: 0, damageDice: '+1d4' },
+          { noDamage: true, damageBase: 0, damageDice: '' },
+        ],
+      }));
+      await actor.rollAttack(attack, 'damage', { skillUseIndex: 0 });
+      expect(postCard.mock.calls[0][2]).toEqual({ damage: '0+1d4' });
+      await actor.rollAttack(attack, 'damage', { skillUseIndex: 1 });
+      expect(postCard).toHaveBeenCalledOnce();
+      expect(ui.notifications.warn).toHaveBeenCalledOnce();
+    } finally { globalThis.ui = savedUi; }
   });
   it('an alternate use of a Spell-granted Attack rolls normally without casting the source Spell', async () => {
     const actor = makeActor();
@@ -298,12 +614,12 @@ describe('rollAttack', () => {
     }
   });
   it('alternate To-Hit and Damage use the selected range and parent notes under the same settings', async () => {
-    const actor = makeActor();
+    const actor = makeActor({ showNotesInChat: true });
     const attack = own(actor, makeItem('attack', 'Dagger', {
       range: '5ft', description: '<p>Sharp.</p>',
     }, {
       toHit: 4, damageBase: 1, damageDice: '1d4',
-      skillUses: [{ label: 'thrown', toHit: 6, range: '20ft' }],
+      skillUses: [{ label: 'thrown', toHit: 6, range: '20ft', damageBase: 1, damageDice: '1d4' }],
     }));
     for (const which of ['toHit', 'damage']) await actor.rollAttack(attack, which, { skillUseIndex: 0 });
     for (const call of postCard.mock.calls) expect(call[1]).toMatchObject({ range: '20ft', notes: 'Sharp.' });
@@ -392,7 +708,7 @@ describe('castSpell', () => {
     expect(postCard.mock.calls[0][1]).not.toHaveProperty('cooldown');
   });
   it('Spell, linked Attack, and hotlist cast paths share own extras and spend mana once per cast', async () => {
-    const actor = makeActor();
+    const actor = makeActor({ showNotesInChat: true });
     const spell = own(actor, makeItem('spell', 'Zap', {
       enabled: true, range: '30ft', description: '<p>Own note.</p>', duration: '2 rounds', cooldown: 'Once',
     }, { skillBonus: 3, manaCostEffective: 1 }));
@@ -409,8 +725,8 @@ describe('castSpell', () => {
     });
     expect(actor.update).toHaveBeenCalledTimes(4);
   });
-  it('a Passive Spell falls back to its linked Attack for blank text, while duration and cooldown ignore toggles', async () => {
-    const actor = makeActor();
+  it('a Passive Spell retains its description when roll notes are disabled', async () => {
+    const actor = makeActor({ showNotesInChat: true });
     const spell = own(actor, makeItem('spell', 'Aura', {
       enabled: true, checkType: 'passive', range: ' ', description: '<p></p>',
       duration: '2 rounds', cooldown: 'After rest',
@@ -428,11 +744,11 @@ describe('castSpell', () => {
     actor.system.showNotesInChat = false;
     await actor.castSpell(spell);
     expect(postCard.mock.calls[1][1]).not.toHaveProperty('range');
-    expect(postCard.mock.calls[1][1]).not.toHaveProperty('notes');
+    expect(postCard.mock.calls[1][1].notes).toBe('Fallback.');
     expect(postCard.mock.calls[1][1]).toMatchObject({ duration: '2 rounds', cooldown: 'After rest' });
   });
   it('an unaffordable cast still includes chat extras and does not spend mana', async () => {
-    const actor = makeActor({ mana: { value: 0, max: 0 }, autoEnableCast: false });
+    const actor = makeActor({ mana: { value: 0, max: 0 }, autoEnableCast: false, showNotesInChat: true });
     const spell = own(actor, makeItem('spell', 'Zap', {
       range: '10ft', description: '<p>Shock.</p>', duration: '1 round',
     }, { skillBonus: 1, manaCostEffective: 2 }));
@@ -443,7 +759,7 @@ describe('castSpell', () => {
     expect(actor.update).not.toHaveBeenCalled();
   });
   it('Mob Spell casts use the same chat extras without inventing mana costs', async () => {
-    const actor = makeActor({ mana: undefined });
+    const actor = makeActor({ mana: undefined, showNotesInChat: true });
     actor.type = 'mob';
     const spell = own(actor, makeItem('spell', 'Zap', {
       enabled: true, range: '10ft', description: '<p>Shock.</p>',

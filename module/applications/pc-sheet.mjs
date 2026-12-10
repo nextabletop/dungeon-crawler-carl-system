@@ -1,12 +1,14 @@
 import DCCCreatureSheet from './creature-sheet.mjs';
 import { ACTOR_PARTIALS, templatePath as path, runGuarded, confirmYesNo } from './actor-sheet-base.mjs';
-import { inventoryView, hotlistCells, advancementView, singleFlight } from './sheet-rows.mjs';
-import { ITEM_SLOTS, HOTLIST_CAP, ACCESSORY_CAP, APP_CLASSES } from '../config.mjs';
+import { inventoryView, hotlistCells, advancementView, singleFlight, isBlankHTML } from './sheet-rows.mjs';
+import { HOTLIST_CAP, ACCESSORY_CAP, APP_CLASSES } from '../config.mjs';
 import { dropRace, dropClass } from '../rules/race.mjs';
 import { skillPotionBonus } from '../rules/skill-potion.mjs';
-
-/** Inventory slot <select> choices: value -> label key. */
-const SLOT_OPTIONS = Object.freeze(Object.fromEntries(ITEM_SLOTS.map(s => [s, `DCC.Slot.${s}`])));
+import { chooseUntrainedSkill } from './skill-choices.mjs';
+import { chooseRollOptions } from './roll-options.mjs';
+import { isPassiveCheck } from '../rules/items.mjs';
+import { attackSource } from '../rules/item-links.mjs';
+import { openLootBox } from '../rules/loot-boxes.mjs';
 
 /**
  * Bio tab rich-text fields (HTMLFields on the pc / creature model), in display
@@ -40,6 +42,7 @@ const TAB_PARTS = {
   inventory: { template: path('actor/pc/inventory.hbs'), templates: [ACTOR_PARTIALS.itemRow], scrollable: [''] },
   skills: { template: path('actor/pc/skills.hbs'), templates: [ACTOR_PARTIALS.skillList, ACTOR_PARTIALS.itemRow], scrollable: [''] },
   bio: { template: path('actor/pc/bio.hbs'), templates: [ACTOR_PARTIALS.richFields], scrollable: [''] },
+  achievements: { template: path('actor/pc/achievements.hbs'), scrollable: [''] },
 };
 
 export default class PcSheet extends DCCCreatureSheet {
@@ -48,6 +51,8 @@ export default class PcSheet extends DCCCreatureSheet {
     position: { width: 720, height: 900 },
     actions: {
       createInventoryItem: PcSheet.#onCreateInventoryItem,
+      openLootBox: PcSheet.#onOpenLootBox,
+      rollUntrainedSkill: PcSheet.#onRollUntrainedSkill,
       useHotlist: PcSheet.#onUseHotlist,
       advancementEndSession: PcSheet.#onAdvancementEndSession,
       advancementEndFloor: PcSheet.#onAdvancementEndFloor,
@@ -55,6 +60,9 @@ export default class PcSheet extends DCCCreatureSheet {
       advancementUndo: PcSheet.#onAdvancementUndo,
     },
   };
+
+  /** Crawlers may also own Achievements and Loot Boxes. */
+  static ALLOWED_ITEM_TYPES = [...DCCCreatureSheet.ALLOWED_ITEM_TYPES, 'achievement', 'lootBox'];
 
   static RICH_TEXT_PARTS = { bio: BIO_FIELDS };
 
@@ -74,7 +82,7 @@ export default class PcSheet extends DCCCreatureSheet {
   static PARTS = {
     header: { template: path('actor/pc/header.hbs') },
     abilities: { template: path('actor/pc/abilities.hbs') },
-    vitals: { template: path('actor/pc/vitals.hbs'), templates: [ACTOR_PARTIALS.healthBar] },
+    vitals: { template: path('actor/pc/vitals.hbs'), templates: [ACTOR_PARTIALS.creatureHealth, ACTOR_PARTIALS.healthBar, ACTOR_PARTIALS.shieldBar] },
     combat: COMBAT_PART,
     tabs: { template: 'templates/generic/tab-navigation.hbs' },
     ...TAB_PARTS,
@@ -166,10 +174,10 @@ export default class PcSheet extends DCCCreatureSheet {
     return Object.assign(context, {
       ...inventoryView(this.document.itemTypes),
       skillsAndSpells: [...context.skills, ...context.spells],
+      achievements: await this.#achievementRows(),
       hotlist: hotlistCells(this.document.items.contents, HOTLIST_CAP).map(PcSheet.#hotlistLabel),
       hotlistCap: HOTLIST_CAP,
       accessoryCap: ACCESSORY_CAP,
-      slotOptions: SLOT_OPTIONS,
       advancement: advancementView(src, context.editable, this.document.advancementGate(src)),
     });
   }
@@ -195,6 +203,7 @@ export default class PcSheet extends DCCCreatureSheet {
       buttons: [
         { action: 'gear', label: game.i18n.localize('TYPES.Item.gear') },
         { action: 'weapon', label: game.i18n.localize('TYPES.Item.weapon') },
+        { action: 'lootBox', label: game.i18n.localize('TYPES.Item.lootBox') },
         { action: 'cancel', label: game.i18n.localize('DCC.Inventory.Cancel') },
       ],
       classes: [...APP_CLASSES],
@@ -202,13 +211,35 @@ export default class PcSheet extends DCCCreatureSheet {
       modal: true,
     });
     if (type === null || type === 'cancel') return;
-    if (type !== 'gear' && type !== 'weapon') throw new Error(`Unexpected inventory item type: ${type}`);
+    if (!['gear', 'weapon', 'lootBox'].includes(type)) throw new Error(`Unexpected inventory item type: ${type}`);
     await this._createOwnedItem(type);
   }));
+
+  #untrainedSkill = singleFlight(event => runGuarded(async () => {
+    if (!this.isEditable || !this.actor.isOwner || !(await this._flushForm())) return;
+    const skill = await chooseUntrainedSkill(this.actor, game.packs, game.items);
+    if (!skill || !this.isEditable || !this.actor.isOwner || !(await this._flushForm())) return;
+    const checkOptions = await chooseRollOptions(event, this);
+    if (checkOptions === null || !this.isEditable || !this.actor.isOwner) return;
+    await this.actor.rollUntrainedSkill(skill, ...(checkOptions === undefined ? [] : [{ checkOptions }]));
+  }));
+
+  static async #onRollUntrainedSkill(event) {
+    await this.#untrainedSkill(event);
+  }
 
   /** @this {PcSheet} */
   static async #onCreateInventoryItem() {
     await this.#createInventoryItem();
+  }
+
+  static async #onOpenLootBox(_event, target) {
+    await runGuarded(async () => {
+      if (!this.isEditable || !(await this._flushForm())) return;
+      const item = this._itemFromTarget(target);
+      if (!item) throw new Error(game.i18n.localize('DCC.LootBox.NoLongerOwned'));
+      await openLootBox(item);
+    });
   }
 
   /**
@@ -216,12 +247,40 @@ export default class PcSheet extends DCCCreatureSheet {
    * rolls and macros share it; the sheet only resolves the item.
    * @this {PcSheet}
    */
-  static async #onUseHotlist(_event, target) {
+  static async #onUseHotlist(event, target) {
     const item = this._itemFromTarget(target);
     if (!item) return;
     if (skillPotionBonus(item) !== undefined) return this._useSkillPotion(item);
     if (!(await this._flushForm())) return;
-    await this.document.useHotlistItem(item);
+    const source = item.type === 'attack' ? attackSource(item, this.document.items) : item;
+    const rollable = ['attack', 'skill', 'spell'].includes(item.type)
+      && !(source?.type === 'spell' && isPassiveCheck(source.system))
+      && !(item.type === 'skill' && isPassiveCheck(item.system));
+    const checkOptions = rollable ? await chooseRollOptions(event, this) : undefined;
+    if (checkOptions === null) return;
+    await this.document.useHotlistItem(item, ...(checkOptions === undefined ? [] : [{ checkOptions }]));
+  }
+
+  /** Achievements tab rows: owned Items with enriched descriptions, rewards and contents. */
+  async #achievementRows() {
+    const enrich = (text, item) => foundry.applications.ux.TextEditor.implementation.enrichHTML(text, {
+      relativeTo: item, secrets: item.isOwner, rollData: item.getRollData(),
+    });
+    const items = [...this.document.itemTypes.achievement].sort((a, b) => a.sort - b.sort);
+    return Promise.all(items.map(async item => ({
+      id: item.id,
+      name: item.name,
+      img: item.img,
+      description: isBlankHTML(item.system.description) ? '' : await enrich(item.system.description, item),
+      reward: isBlankHTML(item.system.reward) ? '' : await enrich(item.system.reward, item),
+      contents: await Promise.all(item.system.contents
+        .filter(entry => entry.name.trim() || entry.uuid)
+        .map(async entry => ({
+          name: entry.name,
+          link: entry.uuid ? await enrich(`@UUID[${entry.uuid}]`, item) : '',
+        }))),
+      claimed: item.system.claimed,
+    })));
   }
 
   /* -------------------------------------------- */

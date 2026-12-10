@@ -46,7 +46,7 @@ function actorWith(...initial) {
 const options = (selection, packs = new Map()) => ({
   choose: async () => selection, packs, canEdit: () => true,
 });
-const sourcePack = name => new Map([['dungeon-crawler-carl-core-rulebook.skills', {
+const sourcePack = name => new Map([['dungeon-crawler-carl-core-rulebook.gear', {
   documentName: 'Item',
   getIndex: async () => [{ _id: 'source', type: 'skill', name }],
   getDocument: async () => ({
@@ -70,8 +70,9 @@ describe('configurable starting Gear', () => {
     );
     const gear = await dropConfigurableGear(actor, template('armor'), options({ slot: 'head' }));
     expect(gear.system.slot).toBe('head');
-    expect(actor.items.get('old').system).toMatchObject({ slot: 'pack', active: false });
-    expect(actor.items.get('other').system).toMatchObject({ slot: 'pack', active: false });
+    expect(gear.system).not.toHaveProperty('active');
+    expect(actor.items.get('old').system.slot).toBe('pack');
+    expect(actor.items.get('other').system.slot).toBe('pack');
     expect(isItemActive(gear)).toBe(true);
     expect(isItemActive(actor.items.get('old'))).toBe(false);
   });
@@ -95,7 +96,10 @@ describe('configurable starting Gear', () => {
     const gear = await dropConfigurableGear(actor, template('accessory'),
       options({ slot: 'hands', choice: 0 }, sourcePack('Climbing')));
     const skill = actor.items.contents.find(item => item.type === 'skill');
-    expect(skill).toMatchObject({ name: 'Climbing', system: { rank: 0 } });
+    expect(skill).toMatchObject({
+      name: 'Climbing', system: { rank: 0 }, flags: { [scope]: { temporaryGearSkill: true } },
+    });
+    expect(gear.flags[scope].gearSkillGrant).toMatchObject({ name: 'Climbing', skillId: skill.id });
     expect(gear.effects[0].system.changes[1].key).toBe(`item-id:${skill.id}:rank`);
   });
 
@@ -113,7 +117,6 @@ describe('configurable starting Gear', () => {
     actor.updateEmbeddedDocuments.mockImplementationOnce(async (_type, updates) => {
       const old = actor.items.get(updates[0]._id);
       old.system.slot = 'pack';
-      old.system.active = false;
       return [old];
     });
     await expect(dropConfigurableGear(actor, template('accessory'),

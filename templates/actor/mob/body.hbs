@@ -28,25 +28,21 @@
   </header>
 
   <div class="dcc-col dcc-col-l">
-    <div class="dcc-box dcc-health">
-      <div class="dcc-bar">
-        <span>{{localize "DCC.Health.Bar"}}</span>
-        {{#if health.dying}}<span class="dcc-dying">{{localize "DCC.Health.Dead"}}</span>{{/if}}
-        <button type="button" class="dcc-addbtn" data-action="healSlot">{{localize "DCC.Health.HealSlot"}}</button>
-      </div>
-      {{> "systems/dungeon-crawler-carl/templates/actor/partials/health-bar.hbs"}}
-    </div>
+    {{> "systems/dungeon-crawler-carl/templates/actor/partials/creature-health.hbs" dyingLabel="DCC.Health.Dead"}}
+    {{> "systems/dungeon-crawler-carl/templates/actor/partials/shield-bar.hbs"}}
 
     <div class="dcc-box dcc-mob-combat">
-      <div class="dcc-bar">{{localize "DCC.Tab.combat"}}</div>
-      <div class="dcc-mobstrip">
+      <div class="dcc-bar">
+        <span>{{localize "DCC.Tab.combat"}}</span>
         {{#if editable}}
-        <label class="dcc-mob-edit" data-tooltip="{{localize 'DCC.Mob.EditCombat'}}">
+        <label class="dcc-edit-toggle" data-tooltip="{{localize 'DCC.Mob.EditCombat'}}">
           <input type="checkbox" name="system.mobCombatEdit" {{checked systemSource.mobCombatEdit}}
                  aria-label="{{localize 'DCC.Mob.EditCombat'}}">
           <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i>
         </label>
         {{/if}}
+      </div>
+      <div class="dcc-mobstrip">
         <div class="dcc-mob-combat-grid" role="region" aria-label="{{localize 'DCC.Tab.combat'}}" tabindex="0">
           <div class="dcc-mob-combat-stat">
             <span class="dcc-flabel">{{localize "DCC.Header.Level"}}</span>
@@ -140,16 +136,18 @@
       {{> "systems/dungeon-crawler-carl/templates/actor/partials/unresolved.hbs"}}
     </div>
 
-    <div class="dcc-box">
-      <div class="dcc-bar">{{localize "DCC.Abilities"}}</div>
-      <div class="dcc-mob-abilities">
+    <div class="dcc-box dcc-mob-abilities-card">
+      <div class="dcc-bar">
+        <span>{{localize "DCC.Abilities"}}</span>
         {{#if editable}}
-        <label class="dcc-mob-edit" data-tooltip="{{localize 'DCC.Mob.EditAbilities'}}">
+        <label class="dcc-edit-toggle" data-tooltip="{{localize 'DCC.Mob.EditAbilities'}}">
           <input type="checkbox" name="system.mobAbilitiesEdit" {{checked systemSource.mobAbilitiesEdit}}
                  aria-label="{{localize 'DCC.Mob.EditAbilities'}}">
           <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i>
         </label>
         {{/if}}
+      </div>
+      <div class="dcc-mob-abilities">
         <div class="dcc-stats" role="region" aria-label="{{localize 'DCC.Abilities'}}" tabindex="0">
           {{#each stats as |s|}}
           <div class="dcc-stat">
@@ -200,19 +198,22 @@
       <ol class="dcc-ilist dcc-ilist--inventory dcc-ilist--lean">
         <li class="dcc-ihead">
           <span>{{localize "DCC.Sheet.Name"}}</span>
+          <span></span>
           <span>{{localize "DCC.Inventory.Quantity"}}</span>
-          <span>{{localize "DCC.Inventory.Active"}}</span>
+          <span>{{localize "DCC.Inventory.Slot"}}</span>
           <span></span>
         </li>
         {{#each inventory}}
-        {{#> "systems/dungeon-crawler-carl/templates/actor/partials/item-row.hbs" idSuffix="-inv"}}
+        {{#> "systems/dungeon-crawler-carl/templates/actor/partials/item-row.hbs" idSuffix="-inv" inventoryNotes=true}}
           <span class="dcc-icell">
             <input class="dcc-iinput" type="number" step="1" id="{{@root.rootId}}-{{id}}-quantity" data-field="system.quantity" value="{{quantity}}"
                    aria-label="{{localize 'DCC.Inventory.Quantity'}}">
           </span>
           <span class="dcc-icell">
-            <input class="dcc-icheck" type="checkbox" id="{{@root.rootId}}-{{id}}-active" data-field="system.active" {{checked active}}
-                   data-tooltip="{{localize 'DCC.Inventory.ActiveTooltip'}}" aria-label="{{localize 'DCC.Inventory.Active'}}">
+            <select class="dcc-iselect{{#if worn}} dcc-iselect--worn{{/if}}{{#if slotConflict}} dcc-iselect--conflict{{/if}}" id="{{@root.rootId}}-{{id}}-slot" data-field="system.slot"
+                    {{#if slotConflict}}data-tooltip="{{localize 'DCC.Inventory.SlotConflict'}}"{{/if}} aria-label="{{localize 'DCC.Inventory.Slot'}}">
+              {{selectOptions @root.slotOptions selected=slot localize=true}}
+            </select>
           </span>
         {{/"systems/dungeon-crawler-carl/templates/actor/partials/item-row.hbs"}}
         {{else}}

@@ -1,8 +1,11 @@
 import { DEFAULT_ITEM_ICONS, SYSTEM_ID } from '../config.mjs';
+import { normName } from './items.mjs';
+import { htmlToText } from './card.mjs';
 
 const LINKABLE_TYPES = new Set(['attack', 'gear', 'skill', 'spell', 'weapon']);
 const RANK_SOURCE_TYPES = new Set(['skill', 'spell']);
-const GRANT_SOURCE_TYPES = new Set([...RANK_SOURCE_TYPES, 'gear']);
+const GRANT_SOURCE_TYPES = new Set([...RANK_SOURCE_TYPES, 'gear', 'weapon']);
+const pendingGrants = new WeakMap();
 
 const itemArray = items => Array.from(items?.contents ?? items ?? []);
 const itemId = item => item?.id ?? item?._id ?? '';
@@ -56,7 +59,38 @@ export function attackPrimarySkill(attack, items) {
   return RANK_SOURCE_TYPES.has(source?.type) ? source : null;
 }
 
-/** The mutually linked Attack granted by a Skill, Spell, or Gear source, if one exists. */
+/** An explicit Attack classification overrides the granting Skill's printed trait. */
+export function attackKind(attack, skill) {
+  const explicit = attack?.system?.attackKind;
+  if (explicit === 'melee' || explicit === 'ranged') return explicit;
+  const trait = htmlToText(skill?.system?.description ?? '').trim();
+  const match = /^(melee|ranged)\s+attack\b/i.exec(trait);
+  return match ? match[1].toLowerCase() : '';
+}
+
+/** Retain unresolved names on new Attacks and recognize older unlinked Weapon Attacks. */
+export function pendingWeaponSkillName(attack, items) {
+  const pending = attack?.system?.pendingSkillName;
+  if (pending != null) return pending;
+  if (attack?.system?.primarySkillId) return '';
+  const source = attackSource(attack, items);
+  return source?.type === 'weapon' ? String(source.system?.attackDefaults?.skillName ?? '').trim() : '';
+}
+
+/** An unresolved Weapon Skill name or a deleted primary Skill remains visible until resolved. */
+export function attackSkillMissing(attack, items) {
+  return Boolean(pendingWeaponSkillName(attack, items)
+    || (attack?.system?.primarySkillId && !attackPrimarySkill(attack, items)));
+}
+
+/** A Damage Effect explicitly declares the Attack Skill it can accompany. */
+export function damageEffectMatches(effect, skill) {
+  const targets = String(effect?.system?.damageEffectFor ?? '').split(';').map(normName).filter(Boolean);
+  return effect?.type === 'skill' && skill?.type === 'skill'
+    && targets.includes(normName(skill.name));
+}
+
+/** The mutually linked Attack granted by a Skill, Spell, Gear, or Weapon source. */
 export function grantedAttack(source, items) {
   if (!GRANT_SOURCE_TYPES.has(source?.type)) return null;
   return itemLinkState(source, items).resolved.find(item => item.type === 'attack') ?? null;
@@ -65,7 +99,8 @@ export function grantedAttack(source, items) {
 /** A linked Skill/Spell supplies Rank one-way; otherwise the Attack keeps its own stored Rank. */
 export function effectiveAttackRank(attack, items) {
   const skill = attackPrimarySkill(attack, items);
-  if (!skill) return attack?.system?.primarySkillId ? 0 : (Number(attack?.system?.rank) || 0);
+  if (!skill) return attack?.system?.primarySkillId || attack?.system?.pendingSkillName
+    ? 0 : (Number(attack?.system?.rank) || 0);
   const effective = skill.system?.derived?.rankEffective;
   return Number.isFinite(effective) ? effective : (Number(skill.system?.rank) || 0);
 }
@@ -118,9 +153,20 @@ export async function repairOwnedItemLinks(actor) {
   return updates;
 }
 
-/** Create and link the one Attack granted by an owned Skill, Spell, or configured Gear. */
+/** Create and link one Attack, sharing concurrent requests for the same source. */
 export async function createGrantedAttack(source) {
-  if (!GRANT_SOURCE_TYPES.has(source?.type)) throw new Error('Only a Skill, Spell, or Gear can grant an Attack.');
+  if (!GRANT_SOURCE_TYPES.has(source?.type)) throw new Error('Only a Skill, Spell, Gear, or Weapon can grant an Attack.');
+  if (pendingGrants.has(source)) return pendingGrants.get(source);
+  const pending = createAndLinkAttack(source);
+  pendingGrants.set(source, pending);
+  try {
+    return await pending;
+  } finally {
+    pendingGrants.delete(source);
+  }
+}
+
+async function createAndLinkAttack(source) {
   const actor = source.parent;
   if (!actor?.items || typeof actor.createEmbeddedDocuments !== 'function') {
     throw new Error('An Item must be owned by an Actor before it can grant an Attack.');
@@ -134,26 +180,45 @@ export async function createGrantedAttack(source) {
     throw new Error(`Invalid Attack defaults for Gear "${source.name}".`);
   }
   const defaults = gearAttack ?? source.system?.attackDefaults;
+  const weapon = source.type === 'weapon';
+  const skillName = weapon ? (defaults?.skillName ?? '').trim() : '';
+  const skills = weapon && skillName
+    ? itemArray(actor.items).filter(item => item.type === 'skill' && normName(item.name) === normName(skillName))
+    : [];
+  const skill = skills.length === 1 ? skills[0] : null;
   const [attack] = await actor.createEmbeddedDocuments('Item', [{
     type: 'attack',
     name: source.name,
-    img: source.type === 'spell' ? DEFAULT_ITEM_ICONS.spell : DEFAULT_ITEM_ICONS.attack,
+    img: DEFAULT_ITEM_ICONS.attack,
     system: {
-      stat: source.type === 'gear' || (source.type === 'skill' && source.system?.checkType === 'passive')
-        ? '' : (source.system?.stat ?? 'strength'),
+      stat: weapon ? (defaults?.stat ?? 'strength')
+        : (source.type === 'gear' || (source.type === 'skill' && source.system?.checkType === 'passive')
+          ? '' : (source.system?.stat ?? 'strength')),
       ...(source.type === 'gear' ? { mobToHitNone: true } : {}),
       rank: Number(source.system?.rank) || 0,
-      primarySkillId: source.type === 'gear' ? '' : source.id,
+      primarySkillId: weapon ? (skill?.id ?? '') : (source.type === 'gear' ? '' : source.id),
+      ...(weapon ? { pendingSkillName: skillName && !skill ? skillName : '' } : {}),
       die: defaults?.die ?? '',
       damageStat: defaults?.damageStat ?? '',
       damageBonus: defaults?.damageBonus ?? 0,
       damageType: defaults?.damageType ?? '',
-      range: gearAttack?.range ?? source.system?.range ?? '',
+      range: weapon ? (defaults?.range ?? '') : (gearAttack?.range ?? source.system?.range ?? ''),
       description: source.system?.description ?? '',
     },
   }]);
   if (!attack) throw new Error(`Could not create the Attack granted by "${source.name}".`);
-  await setAttackSource(attack, source.id);
+  try {
+    await setAttackSource(attack, source.id);
+  } catch (error) {
+    await attack.delete({ dccLinkedCascade: true });
+    throw error;
+  }
+  if (weapon && skillName && !skill) {
+    ui.notifications.warn(game.i18n.format(
+      skills.length > 1 ? 'DCC.ItemSheet.WeaponSkillAmbiguous' : 'DCC.ItemSheet.WeaponSkillMissing',
+      { skill: skillName },
+    ));
+  }
   return attack;
 }
 

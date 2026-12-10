@@ -126,14 +126,14 @@ const withPenalty = (head, bonus, penalty) => `${signedFormula(head, bonus)}${pe
  * 10 + bonus + penalty + the vehicle's Floor. `penalty` is crewPenalty(vehicle,
  * skill.name) (0 on the drive skill). Ported from _crewrolls.js:93.
  */
-export const crewSkillCard = ({ crewName, skill = {}, mob = false, vehicleName, penalty, floor } = {}, t) => {
+export const crewSkillCard = ({ crewName, skill = {}, mob = false, vehicleName, penalty, floor, showNotes = false } = {}, t) => {
   const bonus = num(skill.bonus);
   const aboardPenalty = num(penalty);
   const vehicle = vehicleLabel(vehicleName, t);
   const fields = {
     name: t(`${CREW_CARD}.SkillName`, { crew: crewName, skill: skill.name }),
     tag: checkTypeLabel(skill.checkType, skill.opposedStat, key => t(key)),
-    note: joinNotes([t(`${CREW_CARD}.Aboard`, { vehicle }), skill.description]),
+    note: joinNotes([t(`${CREW_CARD}.Aboard`, { vehicle }), (isPassiveCheck(skill) || showNotes) ? skill.description : '']),
   };
   if (aboardPenalty) fields.penalty = t(`${CREW_CARD}.AboardPenalty`, { vehicle, penalty: aboardPenalty });
   if (isPassiveCheck(skill)) return { fields };

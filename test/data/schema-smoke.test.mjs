@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { CHECK_TYPES, STATS } from '../../module/config.mjs';
 import { CreatureModel, PcModel, MobModel, VehicleModel, GmScreenModel, actorModels } from '../../module/data/actor/_module.mjs';
 import {
-  WeaponModel, SkillModel, SpellModel, GearModel, AttackModel, RaceModel, ClassModel, itemModels,
+  WeaponModel, SkillModel, SpellModel, GearModel, AttackModel, RaceModel, ClassModel, AchievementModel, LootBoxModel, itemModels,
 } from '../../module/data/item/_module.mjs';
 import DCCEffectModel from '../../module/data/effect/effect-model.mjs';
 
@@ -83,6 +83,17 @@ describe('actor schemas', () => {
     }
   });
 
+  it('stores independent nonnegative Kill Record counts only on Crawlers', () => {
+    const record = PcModel.defineSchema().killRecord.fields;
+    expect(Object.keys(record)).toEqual(['bosses', 'crawlers', 'leaderboardCrawlers']);
+    for (const field of Object.values(record)) {
+      expect(field.initial).toBe(0);
+      expect(field.options).toMatchObject({ integer: true, min: 0, nullable: false });
+    }
+    expect(keys(MobModel)).not.toContain('killRecord');
+    expect(keys(VehicleModel)).not.toContain('killRecord');
+  });
+
   it('MobModel extends creature and defaults Mob whispers off', () => {
     const k = keys(MobModel);
     expect(k).toEqual(expect.arrayContaining(keys(CreatureModel)));
@@ -117,10 +128,10 @@ describe('actor schemas', () => {
     expect(schema.constitutionModifier.initial).toBe(5);
   });
 
-  it('chat extra settings default on for PCs, Mobs, and Vehicles', () => {
+  it('chat range defaults on and notes default off for PCs, Mobs, and Vehicles', () => {
     for (const model of [PcModel, MobModel, VehicleModel]) {
       expect(model.defineSchema().showRangeInChat.initial).toBe(true);
-      expect(model.defineSchema().showNotesInChat.initial).toBe(true);
+      expect(model.defineSchema().showNotesInChat.initial).toBe(false);
     }
   });
 
@@ -144,7 +155,8 @@ describe('item schemas', () => {
   const base = ['description', 'onHotlist', 'linkedItemIds'];
 
   it('weapon', () => {
-    expect(keys(WeaponModel)).toEqual([...base, 'quantity', 'slot', 'active']);
+    expect(keys(WeaponModel)).toEqual([...base, 'quantity', 'slot', 'attackDefaults']);
+    expect(WeaponModel.defineSchema().slot.initial).toBe('rightHand');
   });
 
   it('skill', () => {
@@ -171,12 +183,13 @@ describe('item schemas', () => {
   });
 
   it('gear', () => {
-    expect(keys(GearModel)).toEqual(expect.arrayContaining([...base, 'quantity', 'slot', 'active', 'accessory']));
+    expect(keys(GearModel)).toEqual(expect.arrayContaining([...base, 'quantity', 'slot', 'accessory']));
+    expect(keys(GearModel)).not.toContain('active');
   });
 
   it('attack is the canonical offensive-action record', () => {
     expect(keys(AttackModel)).toEqual([
-      ...base, 'stat', 'rank', 'mobToHitBase', 'mobToHitNone', 'mobNoDamage', 'primarySkillId', 'skillUses',
+      ...base, 'stat', 'rank', 'mobToHitBase', 'mobToHitNone', 'mobNoDamage', 'primarySkillId', 'pendingSkillName', 'damageEffectId', 'aimingSkillId', 'attackKind', 'skillUses',
       'die', 'damageStat', 'damageBonus', 'damageType', 'range', 'gunnerSlot', 'skillName',
     ]);
     const schema = AttackModel.defineSchema();
@@ -198,6 +211,25 @@ describe('item schemas', () => {
       .toEqual(Object.fromEntries(['', ...STATS].map(stat => [stat, stat])));
   });
 
+  it('achievement has the Reward line, content links, claim state and source', () => {
+    expect(keys(AchievementModel)).toEqual([...base, 'reward', 'contents', 'claimed', 'source']);
+    const schema = AchievementModel.defineSchema();
+    expect(schema.reward).toBeInstanceOf(foundry.data.fields.HTMLField);
+    expect(schema.contents.initial).toEqual([]);
+    expect(Object.keys(schema.contents.element.fields)).toEqual(['name', 'uuid']);
+    expect(schema.claimed.initial).toBe(false);
+    expect(schema.source.initial).toBe('');
+  });
+
+  it('loot boxes allow a generic tier and share the named/linked contents schema', () => {
+    const schema = LootBoxModel.defineSchema();
+    expect(keys(LootBoxModel)).toEqual([...base, 'tier', 'contents']);
+    expect(schema.tier.initial).toBe('');
+    expect(schema.tier.options.blank).toBe(true);
+    expect(schema.tier.options.choices).toHaveProperty('');
+    expect(Object.keys(schema.contents.element.fields)).toEqual(['name', 'uuid']);
+  });
+
   it('itemModels maps all item types', () => {
     expect(itemModels).toEqual({
       weapon: WeaponModel,
@@ -207,6 +239,8 @@ describe('item schemas', () => {
       attack: AttackModel,
       race: RaceModel,
       class: ClassModel,
+      achievement: AchievementModel,
+      lootBox: LootBoxModel,
     });
   });
 });

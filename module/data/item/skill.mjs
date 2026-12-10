@@ -1,9 +1,10 @@
 import BaseItemModel from './base-item.mjs';
 import { STATS, CHECK_TYPES } from '../../config.mjs';
-import { int, str, bool, html } from '../_fields.mjs';
+import { int, str, bool } from '../_fields.mjs';
 
 export default class SkillModel extends BaseItemModel {
   static defineSchema() {
+    const { ArrayField, SchemaField } = foundry.data.fields;
     return {
       ...super.defineSchema(),
       stat: str('dexterity', { choices: STATS }),
@@ -23,7 +24,15 @@ export default class SkillModel extends BaseItemModel {
       range: str(),
       cooldown: str(),
       limitations: str(),
-      upgrades: html(),
+      damageEffectFor: str(),
+      damageEffectMode: str('', { choices: ['', 'powerfulStrike', 'smush', 'skullcracker'], blank: true }),
+      upgradeTiers: new ArrayField(new SchemaField({
+        rank: int(5, { min: 1 }),
+        damageDie: str(),
+        rankDamageDice: int(0, { min: 0, max: 20 }),
+        description: str(),
+      }), { required: true, nullable: false, initial: () => [] }),
+      upgradeNotes: str(),
     };
   }
 }

@@ -110,7 +110,7 @@ export const crewSkillPost = (vehicle, crew, itemId, options) => {
     const { fields, roll } = crewSkillCard({
       crewName: crew.name, skill: { ...skill, description: htmlToText(skill.description) },
       mob: crew.type === 'mob', vehicleName: vehicle.name,
-      penalty: crewPenalty(s.penaltyInputs, skill.name), floor: s.floor,
+      penalty: crewPenalty(s.penaltyInputs, skill.name), floor: s.floor, showNotes: s.showNotesInChat,
     }, t);
     return postCard(crew, fields, { roll }, options);
   };

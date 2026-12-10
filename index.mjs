@@ -10,13 +10,14 @@ import PcSheet from './module/applications/pc-sheet.mjs';
 import MobSheet from './module/applications/mob-sheet.mjs';
 import VehicleSheet from './module/applications/vehicle-sheet.mjs';
 import GmScreenSheet from './module/applications/gmscreen-sheet.mjs';
-import DCCItemSheet from './module/applications/item-sheet.mjs';
+import DCCItemSheet, { registerUpgradeTierHooks } from './module/applications/item-sheet.mjs';
 import DCCActiveEffectConfig from './module/applications/effect-sheet.mjs';
 import { TEMPLATE as CARD_TEMPLATE } from './module/rolls/card.mjs';
 import { ACTOR_PARTIALS } from './module/applications/actor-sheet-base.mjs';
 import { registerCrewHooks } from './module/crew-hooks.mjs';
 import { registerGmScreenSetting, registerGmScreenHooks } from './module/gm-link.mjs';
 import { registerHealthBarMigration, migrateHealthBarTokens } from './module/health-bar-migration.mjs';
+import { registerGearSkillHooks } from './module/rules/gear-skills.mjs';
 
 Hooks.once('init', () => {
   CONFIG.DCC = { ...config };
@@ -27,7 +28,7 @@ Hooks.once('init', () => {
   Object.assign(CONFIG.Item.dataModels, itemModels);
   CONFIG.ActiveEffect.dataModels.base = DCCEffectModel;
   registerDccChangeType();
-  CONFIG.Combat.initiative = { formula: '1d20 + @stats.dexterity.modifier', decimals: 0 }; // TODO(rules): R20 sheet has no initiative; DEX mod is an assumption
+  CONFIG.Combat.initiative = { formula: '1d20 + @stats.dexterity.enhancement', decimals: 0 };
   const { DocumentSheetConfig } = foundry.applications.apps;
   const id = config.SYSTEM_ID;
   DocumentSheetConfig.registerSheet(foundry.documents.Actor, id, PcSheet, { types: ['pc'], makeDefault: true, label: 'DCC.Sheet.pc' });
@@ -39,6 +40,8 @@ Hooks.once('init', () => {
   // Shared actor partials are preloaded once here (and still listed in each PARTS entry's templates).
   foundry.applications.handlebars.loadTemplates([CARD_TEMPLATE, ...Object.values(ACTOR_PARTIALS)]);
   registerCrewHooks();
+  registerGearSkillHooks();
+  registerUpgradeTierHooks();
   registerGmScreenSetting();
   registerGmScreenHooks();
   registerHealthBarMigration();

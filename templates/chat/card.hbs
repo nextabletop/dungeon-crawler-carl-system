@@ -16,6 +16,7 @@
     </div>
     {{!-- roll.tooltip / damage.tooltip: trusted core HTML (Roll#getTooltip), hence triple-stash. --}}
     {{#if roll.tooltip}}<details class="dcc-card-dice"><summary>{{roll.formula}}</summary>{{{roll.tooltip}}}</details>{{/if}}
+    {{#if breakdown}}<div class="dcc-card-note">{{breakdown}}</div>{{/if}}
   </div>
   {{/if}}
   {{#if target}}
@@ -39,6 +40,13 @@
   {{/if}}
   {{#if result}}
   <div class="dcc-card-pad dcc-card-result"><span>{{result}}</span></div>
+  {{/if}}
+  {{#if targetOutcomes}}
+  <div class="dcc-card-pad dcc-card-targets">
+    {{#each targetOutcomes}}
+    <div class="dcc-card-target-outcome"><span>{{name}}</span><strong>{{result}}</strong></div>
+    {{/each}}
+  </div>
   {{/if}}
   {{#if penalty}}
   <div class="dcc-card-pad dcc-card-note"><span>{{penalty}}</span></div>

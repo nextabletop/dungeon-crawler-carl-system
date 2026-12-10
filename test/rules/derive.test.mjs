@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { deriveCreature, deriveVehicle } from '../../module/rules/derive.mjs';
+import { damageFormula } from '../../module/rules/combat.mjs';
 
 // Port of R20 recalcAll (character-sheet/source/javascript/_engine.js:313-442).
 
@@ -254,6 +255,186 @@ describe('deriveCreature — Attacks', () => {
     });
   });
 
+  it('adds cumulative tier dice at effective Rank alongside Attack modifiers', () => {
+    const items = [
+      attack('a', 'Punch', { primarySkillId: 's', die: '1d2', damageBonus: 3 }),
+      skill('s', 'Pugilism', { rank: 9, upgradeTiers: [
+        { rank: 5, damageDie: '+2d2' }, { rank: 10, damageDie: '1d2' },
+        { rank: 15, damageDie: '+1d2' },
+      ] }),
+    ];
+    const result = modifiers => deriveCreature(pc({ items, modifiers })).items.a;
+    expect(result([]).damageDice).toBe('3d2');
+    expect(result([{ target: 'item:Pugilism:rank', value: '-5' }]).damageDice).toBe('1d2');
+    expect(result([
+      { target: 'item:Pugilism:rank', value: '1' },
+      { target: 'group:attacks:damage', value: '+1d4' },
+    ])).toMatchObject({ damageDice: '4d2+1d4', damageBase: 3 });
+  });
+
+  it('combines unlocked tier dice in the displayed and rolled damage for each Skill use', () => {
+    const tiers = [
+      { rank: 5, damageDie: '1d6' },
+      { rank: 10, damageDie: '1d6' },
+      { rank: 15, damageDie: '1d6' },
+    ];
+    const items = [
+      attack('a', 'Slash', { primarySkillId: 's', die: '1d6', damageBonus: 1, skillUses: [{ skillId: 'other' }] }),
+      skill('s', 'Slash', { rank: 15, upgradeTiers: tiers }),
+      skill('other', 'Other', { rank: 10, upgradeTiers: tiers }),
+    ];
+    const result = deriveCreature(pc({ items })).items.a;
+    expect(result).toMatchObject({ damageDice: '4d6', damageLabel: '4d6+1 Slashing' });
+    expect(damageFormula(result.damageDice, result.damageBase)).toBe('4d6 + 1');
+    expect(result.skillUses[0]).toMatchObject({ damageDice: '3d6', damageLabel: '3d6+1 Slashing' });
+  });
+
+  it('unlocks and scales Rank damage dice on ordinary Attack Skills', () => {
+    const items = [
+      attack('a', 'Bow', { primarySkillId: 's', die: '1d6' }),
+      skill('s', 'Bow', { rank: 9, upgradeTiers: [
+        { rank: 5, damageDie: '1d6' },
+        { rank: 10, damageDie: '1d6', rankDamageDice: 1 },
+        { rank: 15, damageDie: '1d6' },
+      ] }),
+    ];
+    const result = () => deriveCreature(pc({ items })).items.a.damageDice;
+    expect(result()).toBe('2d6');
+    items[1].system.rank = 10;
+    expect(result()).toBe('3d6+1d10');
+    items[1].system.rank = 15;
+    expect(result()).toBe('5d6+1d8');
+    items[1].system.rank = 16;
+    expect(result()).toBe('4d6+2d8');
+  });
+
+  it('accumulates multiple unlocked Rank damage dice', () => {
+    const items = [
+      attack('a', 'Slingshot', { primarySkillId: 's', die: '1d2' }),
+      skill('s', 'Slingshot', { rank: 15, upgradeTiers: [
+        { rank: 5, damageDie: '1d2' },
+        { rank: 10, damageDie: '1d2', rankDamageDice: 1 },
+        { rank: 15, damageDie: '1d2', rankDamageDice: 1 },
+      ] }),
+    ];
+    expect(deriveCreature(pc({ items })).items.a.damageDice).toBe('4d2+2d8+2d6');
+  });
+
+  it('applies a selected Iron Punch using separate effective effect and Attack Ranks', () => {
+    const items = [
+      attack('a', 'Pugilism', { primarySkillId: 'pug', damageEffectId: 'iron', die: '1d2' }),
+      skill('pug', 'Pugilism', { rank: 6, upgradeTiers: [{ rank: 5, damageDie: '+2d2' }] }),
+      skill('iron', 'Iron Punch', { rank: 4, damageEffectFor: 'Pugilism', attackDefaults: { die: '1d2' },
+        upgradeTiers: [{ rank: 5, rankDamageDice: 1 }, { rank: 15, rankDamageDice: 1 }] }),
+    ];
+    const result = modifiers => deriveCreature(pc({ items, modifiers })).items.a;
+    expect(result([])).toMatchObject({ damageDice: '4d2', damageEffectName: 'Iron Punch' });
+    expect(result([{ target: 'item:Iron Punch:rank', value: '1' }]).damageDice).toBe('4d2+1d6');
+    expect(result([{ target: 'item:Iron Punch:rank', value: '11' }, { target: 'item:Pugilism:rank', value: '8' }]).damageDice)
+      .toBe('4d2+2d8+2d6');
+    expect(deriveCreature(pc({ items: [items[0], items[1]] })).items.a.damageEffectInvalid).toBe(true);
+    expect(result([{ target: 'item:Iron Punch:rank', value: '-4' }]))
+      .toMatchObject({ damageEffectInvalid: true, damageDice: '3d2' });
+    expect(deriveCreature(pc({ items: [items[0], { ...items[1], name: 'Wrasslin' }, items[2]] })).items.a)
+      .toMatchObject({ damageEffectInvalid: true, damageDice: '3d2' });
+  });
+
+  it('uses the Attack Skill Rank for Skullcracker Rank dice', () => {
+    const items = [
+      attack('a', 'Headbutt', { primarySkillId: 's', damageEffectId: 'e', die: '1d4' }),
+      skill('s', 'Noggin Nocker', { rank: 6 }),
+      skill('e', 'Skullcracker', { rank: 15, damageEffectFor: 'Noggin Nocker', damageEffectMode: 'skullcracker',
+        attackDefaults: { die: '1d4' }, upgradeTiers: [
+          { rank: 5, damageDie: '+1d4' }, { rank: 10, rankDamageDice: 1 }, { rank: 15, rankDamageDice: 1 },
+        ] }),
+    ];
+    expect(deriveCreature(pc({ items })).items.a)
+      .toMatchObject({ damageEffectMode: 'skullcracker', damageDice: '3d4+2d6' });
+  });
+
+  it('Powerful Strike multiplies only base dice, leaving Rank dice, buffs and flat bonuses outside', () => {
+    const items = [
+      attack('a', 'Headbutt', { primarySkillId: 's', damageEffectId: 'e', die: '1d4', damageBonus: 3 }),
+      skill('s', 'Noggin Nocker', { rank: 10, upgradeTiers: [
+        { rank: 5, damageDie: '1d4' }, { rank: 10, damageDie: '1d4', rankDamageDice: 1 },
+      ] }),
+      skill('e', 'Powerful Strike', { rank: 2, damageEffectFor: 'Foot Soldier; Noggin Nocker; Pugilism', damageEffectMode: 'powerfulStrike' }),
+    ];
+    const result = deriveCreature(pc({ items, modifiers: [
+      { target: 'item:Powerful Strike:rank', value: '1' },
+      { target: 'group:attacks:damage', value: '+1d6' },
+    ] })).items.a;
+    expect(result).toMatchObject({
+      damageEffectMode: 'powerfulStrike', damageEffectRank: 3,
+      damageFormula: '(3d4) * 3+1d6+1d10 + 3',
+    });
+    expect(result.damageLabel).toBe('(3d4) * 3+1d6+1d10 + 3 Slashing');
+  });
+
+  it('applies Powerful Strike independently to compatible alternate Skill uses', () => {
+    const items = [
+      attack('a', 'Attack', {
+        primarySkillId: 's', damageEffectId: 'e', die: '1d4',
+        skillUses: [{ skillId: 'alt' }, { skillId: 'invalid' }],
+      }),
+      skill('s', 'Foot Soldier', { rank: 1 }),
+      skill('alt', 'Pugilism', { rank: 5, upgradeTiers: [{ rank: 5, damageDie: '2d2' }] }),
+      skill('invalid', 'Unarmed Combat', { rank: 5 }),
+      skill('e', 'Powerful Strike', {
+        rank: 3, damageEffectFor: 'Foot Soldier; Noggin Nocker; Pugilism', damageEffectMode: 'powerfulStrike',
+      }),
+    ];
+    const result = deriveCreature(pc({ items })).items.a;
+    expect(result.damageFormula).toBe('(1d4) * 3');
+    expect(result.skillUses[0]).toMatchObject({ damageEffectInvalid: false, damageFormula: '(1d4+2d2) * 3' });
+    expect(result.skillUses[1].damageEffectInvalid).toBe(true);
+  });
+
+  it('keeps flat terms outside Powerful Strike and rejects unsupported base expressions', () => {
+    const items = [
+      attack('a', 'Foot Soldier', { primarySkillId: 's', damageEffectId: 'e', die: '1d4+2', damageBonus: -1 }),
+      skill('s', 'Foot Soldier', { rank: 1 }),
+      skill('e', 'Powerful Strike', { rank: 3, damageEffectFor: 'Foot Soldier', damageEffectMode: 'powerfulStrike' }),
+    ];
+    expect(deriveCreature(pc({ items })).items.a.damageFormula).toBe('(1d4) * 3 + 1');
+    items[0].system.die = '1d4 * 2';
+    const invalid = deriveCreature(pc({ items })).items.a;
+    expect(invalid.damageEffectFormulaInvalid).toBe(true);
+    expect(invalid.damageFormula).toBeUndefined();
+  });
+
+  it.each([[1, 2], [4, 2], [5, 3], [14, 3], [15, 4]])(
+    'Smush at Rank %i multiplies all damage by %i',
+    (rank, multiplier) => {
+      const items = [
+        attack('a', 'Foot Soldier', { primarySkillId: 's', damageEffectId: 'e', die: '1d4', damageBonus: 3 }),
+        skill('s', 'Foot Soldier', { rank: 5, upgradeTiers: [{ rank: 5, damageDie: '1d4' }] }),
+        skill('e', 'Smush', { rank, damageEffectFor: 'Foot Soldier', damageEffectMode: 'smush' }),
+      ];
+      const result = deriveCreature(pc({ items, modifiers: [{ target: 'group:attacks:damage', value: '+1d6' }] })).items.a;
+      expect(result.damageFormula).toBe(`(2d4+1d6 + 3) * ${multiplier}`);
+    },
+  );
+
+  it('uses the linked Spell or alternate Skill tier dice independently and respects Mob No Damage', () => {
+    const items = [
+      attack('a', 'Magic', { die: 'none', linkedItemIds: ['s'], skillUses: [
+        { skillId: 'other' }, { skillId: 'missing' },
+      ] }),
+      spell('s', 'Magic', { rank: 5, linkedItemIds: ['a'], upgradeTiers: [{ rank: 5, damageDie: '1d6' }] }),
+      skill('other', 'Other', { rank: 5, upgradeTiers: [{ rank: 5, damageDie: '+1d4' }] }),
+    ];
+    const d = deriveCreature(pc({ items })).items.a;
+    expect(d).toMatchObject({ damageDice: '+1d6', noDamage: false });
+    expect(d.skillUses[0]).toMatchObject({ damageDice: '+1d4', noDamage: false });
+    expect(d.skillUses[1]).toMatchObject({ damageDice: '', noDamage: true, missing: true });
+    const mob = deriveCreature(pc({ type: 'mob', items: [
+      { ...items[0], system: { ...items[0].system, mobNoDamage: true } }, ...items.slice(1),
+    ] })).items.a;
+    expect(mob.noDamage).toBe(true);
+    expect(mob.skillUses[0].noDamage).toBe(true);
+  });
+
   it.each(['', ' ', 'none', ' NONE ', 'No Damage', '-', '—'])(
     'derives a Mob with die %j and no modifiers as No Damage', die => {
       const d = deriveCreature(pc({ type: 'mob', items: [attack('a', 'Aura', {
@@ -321,6 +502,18 @@ describe('deriveCreature — Attacks', () => {
     const d2 = deriveCreature(pc({ items, modifiers: [{ target: 'group:skills:rank', value: '1' }] }));
     expect(d2.items.s1.rankEffective).toBe(4);
     expect(d2.items.w1.toHit).toBe(1 + 4);
+  });
+
+  it('uses Rank 0 while a Weapon Skill is unresolved, then uses the selected Skill and its modifiers', () => {
+    const weaponAttack = attack('a', 'Bow', { stat: 'dexterity', rank: 6, pendingSkillName: 'Bow' });
+    const bow = skill('s', 'Bow', { rank: 3 });
+    const modifiers = [{ target: 'group:skills:rank', value: '1' }];
+    const unresolved = deriveCreature(pc({ items: [weaponAttack, bow], modifiers }));
+    expect(unresolved.items.a).toMatchObject({ rank: 0, toHit: 1 });
+    weaponAttack.system.primarySkillId = 's';
+    weaponAttack.system.pendingSkillName = '';
+    const resolved = deriveCreature(pc({ items: [weaponAttack, bow], modifiers }));
+    expect(resolved.items.a).toMatchObject({ rank: 4, toHit: 5 });
   });
 
   it('a Crawler Attack with no Ability has no To-Hit but retains Rank and damage', () => {

@@ -2,8 +2,9 @@
   "id": "dungeon-crawler-carl",
   "title": "Dungeon Crawler Carl",
   "description": "Dungeon Crawler Carl Roleplaying Game system.",
-  "version": "1.2.0",
-  "download": "https://github.com/nextabletop/dungeon-crawler-carl-system/releases/latest/download/dungeon-crawler-carl-system.zip",
+  "version": "2.0.0",
+  "manifest": "https://r2.foundryvtt.com/packages-public/dungeon-crawler-carl/system.json",
+  "protected": true,
   "compatibility": { "minimum": "14", "verified": "14" },
   "authors": [{ "name": "Renegade Game Studios" }],
   "background": "systems/dungeon-crawler-carl/assets/background.png",
@@ -32,7 +33,9 @@
       "gear": { "htmlFields": ["description"] },
       "attack": { "htmlFields": ["description"] },
       "race": { "htmlFields": ["description", "effectDescription"] },
-      "class": { "htmlFields": ["description", "effectDescription"] }
+      "class": { "htmlFields": ["description", "effectDescription"] },
+      "achievement": { "htmlFields": ["description", "reward"] },
+      "lootBox": { "htmlFields": ["description"] }
     }
   },
   "grid": { "type": 1, "distance": 5, "units": "ft", "diagonals": 0 },

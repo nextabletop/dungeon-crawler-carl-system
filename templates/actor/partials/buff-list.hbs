@@ -9,18 +9,30 @@
     {{/if}}
   </div>
   <ol class="dcc-ilist dcc-ilist--buffs">
+    <li class="dcc-ihead">
+      <span>{{localize "DCC.Sheet.Name"}}</span>
+      <span></span>
+      <span class="dcc-buff-active-heading"><span>{{localize "DCC.Inventory.Active"}}</span></span>
+    </li>
     {{#each buffs}}
     <li class="dcc-irow{{#if (or disabled suppressed)}} dcc-irow--off{{/if}}" data-effect-id="{{id}}"{{#if itemId}} data-item-id="{{itemId}}"{{/if}}>
-      <button type="button" class="icon fa-solid {{#if (or disabled suppressed)}}fa-toggle-off{{else}}fa-toggle-on{{/if}} dcc-itoggle"
-              id="{{@root.rootId}}-{{rowId}}-toggle" data-action="toggleEffect" data-tooltip
-              {{#if suppressed}}disabled title="{{localize 'DCC.QualityArmor.Suppressed'}}"{{/if}}
-              aria-label="{{#if suppressed}}{{localize 'DCC.QualityArmor.Suppressed'}}{{else}}{{#if disabled}}{{localize 'DCC.Buff.Enable'}}{{else}}{{localize 'DCC.Buff.Disable'}}{{/if}}{{/if}}"></button>
+      <span class="dcc-row-name">
+      {{#if (or notes changes)}}
+      <button type="button" class="dcc-row-caret" data-action="toggleRowDetails" data-view-only data-details-key="buff-{{rowId}}"
+              aria-expanded="false" aria-controls="{{@root.rootId}}-{{rowId}}-buff-details"
+              aria-label="{{localize 'DCC.Items.ToggleDetails' name=name}}"><i class="fa-solid fa-caret-right" aria-hidden="true"></i></button>
+      {{/if}}
       <button type="button" class="dcc-iname" id="{{@root.rootId}}-{{rowId}}-name" data-action="editEffect" data-view-only>
         <img src="{{img}}" alt="" width="20" height="20">
         <span>{{name}}</span>
       </button>
+      </span>
       <span class="dcc-ichanges">{{changes}}</span>
       <span class="dcc-icontrols">
+        <button type="button" class="icon fa-solid {{#if (or disabled suppressed)}}fa-toggle-off{{else}}fa-toggle-on{{/if}} dcc-itoggle"
+                id="{{@root.rootId}}-{{rowId}}-toggle" data-action="toggleEffect" data-tooltip
+                {{#if suppressed}}disabled title="{{localize 'DCC.QualityArmor.Suppressed'}}"{{/if}}
+                aria-label="{{#if suppressed}}{{localize 'DCC.QualityArmor.Suppressed'}}{{else}}{{#if disabled}}{{localize 'DCC.Buff.Enable'}}{{else}}{{localize 'DCC.Buff.Disable'}}{{/if}}{{/if}}"></button>
         <button type="button" class="icon fa-solid fa-pen-to-square" id="{{@root.rootId}}-{{rowId}}-edit" data-action="editEffect" data-view-only
                 data-tooltip aria-label="{{localize 'DCC.Effect.Edit'}}"></button>
         {{#if @root.editable}}
@@ -28,8 +40,11 @@
                 data-tooltip aria-label="{{localize 'DCC.Effect.Delete'}}"></button>
         {{/if}}
       </span>
-      {{#if notes}}
-      <span class="dcc-buff-notes">{{notes}}</span>
+      {{#if (or notes changes)}}
+      <div class="dcc-row-details" id="{{@root.rootId}}-{{rowId}}-buff-details" hidden>
+        {{#if changes}}<span>{{changes}}</span>{{/if}}
+        {{#if notes}}<span class="dcc-buff-notes">{{notes}}</span>{{/if}}
+      </div>
       {{/if}}
     </li>
     {{else}}

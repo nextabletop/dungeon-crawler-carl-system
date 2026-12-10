@@ -41,7 +41,7 @@ export default class VehicleModel extends foundry.abstract.TypeDataModel {
       ramDamageDealt: int(0),
       raceAhead: int(0),
       showRangeInChat: bool(true),
-      showNotesInChat: bool(true),
+      showNotesInChat: bool(false),
       // Crew: world PC / Mob actors (never unlinked token actors), one role each.
       // Linked by dropping an actor on the sheet; role rules in rules/crew.mjs.
       crew: new fields.ArrayField(new fields.SchemaField({

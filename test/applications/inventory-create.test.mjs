@@ -6,8 +6,8 @@ vi.mock('../../module/rules/race.mjs', async importOriginal => ({
   ...await importOriginal(), dropRace: vi.fn(), dropClass: vi.fn(),
 }));
 
-foundry.applications.api = { HandlebarsApplicationMixin: base => base, DialogV2: { wait: vi.fn() } };
-foundry.applications.sheets = { ActorSheet: class { async _onDropItem() { return 'core drop'; } } };
+foundry.applications.api = { HandlebarsApplicationMixin: base => base, DialogV2: { wait: vi.fn(), confirm: vi.fn() } };
+foundry.applications.sheets = { ActorSheet: class { async _onDropItem() { return 'core drop'; } async _onRender() {} } };
 foundry.utils.escapeHTML = text => text.replaceAll('<', '&lt;');
 globalThis.ui = { notifications: { error: vi.fn(), warn: vi.fn() } };
 
@@ -19,6 +19,7 @@ const { dropRace, dropClass } = await import('../../module/rules/race.mjs');
 const chooseItem = PcSheet.DEFAULT_OPTIONS.actions.createInventoryItem;
 const createItem = ActorSheetBase.DEFAULT_OPTIONS.actions.createItem;
 const chooseSkillOrSpell = CreatureSheet.DEFAULT_OPTIONS.actions.createSkillOrSpell;
+const rollUntrainedSkill = PcSheet.DEFAULT_OPTIONS.actions.rollUntrainedSkill;
 
 const makeSheet = () => {
   const sheet = new PcSheet();
@@ -26,6 +27,180 @@ const makeSheet = () => {
   sheet.document = { createEmbeddedDocuments: vi.fn() };
   return sheet;
 };
+
+describe('Crawler achievements', () => {
+  it('keeps the Achievements tab last, after Bio', () => {
+    expect(PcSheet.TABS.primary.tabs.slice(-2).map(tab => tab.id)).toEqual(['bio', 'achievements']);
+  });
+
+  it('only Crawler sheets may own Achievement Items', () => {
+    expect(PcSheet.ALLOWED_ITEM_TYPES).toContain('achievement');
+    expect(ActorSheetBase.ALLOWED_ITEM_TYPES).not.toContain('achievement');
+    expect(MobSheet.ALLOWED_ITEM_TYPES).not.toContain('achievement');
+  });
+
+  it('the tab manages owned Achievement Items through the shared item actions', () => {
+    const template = readFileSync(new URL('../../templates/actor/pc/achievements.hbs', import.meta.url), 'utf8');
+    expect(template).toContain('data-action="createItem" data-type="achievement"');
+    expect(template).toContain('data-item-id="{{id}}"');
+    expect(template).toContain('data-action="editItem"');
+    expect(template).toContain('data-action="deleteItem"');
+  });
+
+  it('shows independently editable Kill Record counts below Achievements', () => {
+    const template = readFileSync(new URL('../../templates/actor/pc/achievements.hbs', import.meta.url), 'utf8');
+    expect(template.indexOf('class="dcc-box dcc-kill-record"')).toBeGreaterThan(template.indexOf('class="dcc-achievements"'));
+    for (const field of ['bosses', 'crawlers', 'leaderboardCrawlers']) {
+      expect(template).toMatch(new RegExp(
+        `name="system\\.killRecord\\.${field}" value="{{systemSource\\.killRecord\\.${field}}}"\\s+min="0" step="1" {{disabled \\(not editable\\)}}`,
+      ));
+    }
+  });
+
+  it('creates an owned Achievement Item via the shared create action', async () => {
+    const sheet = makeSheet();
+    const render = vi.fn();
+    sheet.document.createEmbeddedDocuments = vi.fn().mockResolvedValue([{ sheet: { render } }]);
+    await ActorSheetBase.DEFAULT_OPTIONS.actions.createItem.call(sheet, null, { dataset: { type: 'achievement' } });
+    expect(sheet.document.createEmbeddedDocuments).toHaveBeenCalledWith('Item', [{
+      type: 'achievement',
+      name: 'DCC.Items.New',
+      img: 'icons/sundries/flags/banner-yellow.webp',
+    }]);
+    expect(render).toHaveBeenCalledWith(true);
+  });
+
+  it('prepares named and linked reward contents, omitting blank rows even without reward prose', async () => {
+    const prepare = vi.spyOn(CreatureSheet.prototype, '_prepareContext')
+      .mockResolvedValue({ skills: [], spells: [] });
+    const ux = foundry.applications.ux;
+    const enrich = vi.fn(async text => `enriched:${text}`);
+    foundry.applications.ux = { TextEditor: { implementation: { enrichHTML: enrich } } };
+    const sheet = makeSheet();
+    const achievement = {
+      id: 'award', name: 'Award', img: 'flag.webp', sort: 0, isOwner: true,
+      getRollData: () => ({}),
+      system: {
+        description: '', reward: '', claimed: false,
+        contents: [
+          { name: 'A hefty amount of gold', uuid: '' },
+          { name: 'Custom reward name', uuid: 'Item.reward' },
+          { name: '', uuid: 'Item.other' },
+          { name: '  ', uuid: '' },
+        ],
+      },
+    };
+    sheet.document = {
+      system: { _source: {} }, items: { contents: [] },
+      itemTypes: { achievement: [achievement] },
+      advancementGate: () => ({ linked: false, safehouse: false }),
+    };
+    try {
+      const { achievements } = await sheet._prepareContext({});
+      expect(achievements[0].reward).toBe('');
+      expect(achievements[0].contents).toEqual([
+        { name: 'A hefty amount of gold', link: '' },
+        { name: 'Custom reward name', link: 'enriched:@UUID[Item.reward]' },
+        { name: '', link: 'enriched:@UUID[Item.other]' },
+      ]);
+      expect(enrich).toHaveBeenCalledWith('@UUID[Item.reward]', {
+        relativeTo: achievement, secrets: true, rollData: {},
+      });
+    } finally {
+      prepare.mockRestore();
+      foundry.applications.ux = ux;
+    }
+  });
+});
+
+describe('row details', () => {
+  const toggle = ActorSheetBase.DEFAULT_OPTIONS.actions.toggleRowDetails;
+  const makeRow = key => {
+    const details = { hidden: true };
+    const attrs = { 'aria-expanded': 'false' };
+    const icon = { classList: { toggle: vi.fn() } };
+    const button = {
+      dataset: { detailsKey: key },
+      getAttribute: name => attrs[name],
+      setAttribute: (name, value) => { attrs[name] = value; },
+      closest: () => ({ querySelector: () => details }),
+      querySelector: () => icon,
+    };
+    return { details, button };
+  };
+
+  it('places each caret before its name and keeps the buff toggle next to edit', () => {
+    const read = path => readFileSync(new URL(`../../templates/actor/${path}`, import.meta.url), 'utf8');
+    const item = read('partials/item-row.hbs');
+    const buff = read('partials/buff-list.hbs');
+    const attack = read('partials/attack-list.hbs');
+    const achievement = read('pc/achievements.hbs');
+    expect(item.indexOf('data-action="toggleRowDetails"')).toBeLessThan(item.indexOf('data-action="editItem"'));
+    expect(buff.indexOf('data-action="toggleRowDetails"')).toBeLessThan(buff.indexOf('data-action="editEffect"'));
+    expect(buff.indexOf('data-action="toggleEffect"')).toBeLessThan(buff.indexOf('data-action="editEffect"', buff.indexOf('class="dcc-icontrols"')));
+    expect(attack.indexOf('data-action="toggleRowDetails"')).toBeLessThan(attack.indexOf('dcc-mob-attack-name'));
+    expect(attack.indexOf('dcc-mob-attack-name')).toBeLessThan(attack.indexOf('dcc-mob-attack-icon'));
+    expect(attack.lastIndexOf('data-action="toggleRowDetails"')).toBeLessThan(attack.indexOf('data-skill-use-index'));
+    expect(achievement).toContain('data-action="createItem" data-type="achievement"');
+  });
+
+  it('toggles details for viewers and preserves each row independently across rerenders', async () => {
+    const sheet = makeSheet();
+    sheet.isEditable = false;
+    const first = makeRow('skill-one');
+    const other = makeRow('inventory-one');
+    toggle.call(sheet, null, first.button);
+    expect(first.details.hidden).toBe(false);
+    expect(first.button.getAttribute('aria-expanded')).toBe('true');
+    expect(other.details.hidden).toBe(true);
+
+    const restored = makeRow('skill-one');
+    sheet.element = { querySelectorAll: selector => selector === '[data-action="toggleRowDetails"]' ? [restored.button, other.button] : [] };
+    await sheet._onRender({}, {});
+    expect(restored.details.hidden).toBe(false);
+    expect(restored.button.getAttribute('aria-expanded')).toBe('true');
+    expect(other.details.hidden).toBe(true);
+    toggle.call(sheet, null, restored.button);
+    expect(restored.details.hidden).toBe(true);
+    expect(restored.button.getAttribute('aria-expanded')).toBe('false');
+  });
+});
+
+describe('manual shield slots', () => {
+  const click = CreatureSheet.DEFAULT_OPTIONS.actions.setShieldSlots;
+  const target = { dataset: { slot: '2' } };
+  const shieldSheet = (Sheet, shieldBar) => {
+    const sheet = new Sheet();
+    sheet.isEditable = true;
+    sheet.document = { system: { showShield: true, shieldSlots: 3, shieldBar }, update: vi.fn() };
+    sheet._flushForm = vi.fn(async () => true);
+    return sheet;
+  };
+
+  it.each([PcSheet, MobSheet])('fills through the clicked slot and clears the top slot on %s', async Sheet => {
+    const sheet = shieldSheet(Sheet, 0);
+    await click.call(sheet, null, target);
+    expect(sheet.document.update).toHaveBeenLastCalledWith({ 'system.shieldBar': 2 });
+    sheet.document.system.shieldBar = 2;
+    await click.call(sheet, null, target);
+    expect(sheet.document.update).toHaveBeenLastCalledWith({ 'system.shieldBar': 1 });
+  });
+
+  it('rejects view-only clicks and stale slots after the slot count changes', async () => {
+    const sheet = shieldSheet(MobSheet, 0);
+    sheet.isEditable = false;
+    await click.call(sheet, null, target);
+    expect(sheet._flushForm).not.toHaveBeenCalled();
+
+    sheet.isEditable = true;
+    sheet._flushForm.mockImplementationOnce(async () => {
+      sheet.document.system.shieldSlots = 1;
+      return true;
+    });
+    await click.call(sheet, null, target);
+    expect(sheet.document.update).not.toHaveBeenCalled();
+  });
+});
 
 describe('Healing Potion drop', () => {
   const translations = JSON.parse(readFileSync(new URL('../../lang/en.json', import.meta.url), 'utf8'));
@@ -374,6 +549,124 @@ describe('Crawler Class drop', () => {
   });
 });
 
+describe('Crawler untrained Skill action', () => {
+  const originalItems = game.items;
+  const originalPacks = game.packs;
+  beforeEach(() => {
+    vi.clearAllMocks();
+    game.items = new Map([['skill', { id: 'skill', name: 'Climbing', type: 'skill', system: { stat: 'dexterity' } }]]);
+    game.packs = new Map();
+  });
+  afterEach(() => {
+    game.items = originalItems;
+    game.packs = originalPacks;
+  });
+
+  it('flushes edits and rolls the selected Skill without creating an Item', async () => {
+    const sheet = makeSheet();
+    sheet.actor = { isOwner: true, items: new Map(), rollUntrainedSkill: vi.fn() };
+    sheet._flushForm = vi.fn(async () => true);
+    foundry.applications.api.DialogV2.wait.mockImplementation(async dialog =>
+      dialog.buttons[0].callback(null, { form: { elements: { namedItem: () => ({ value: '0' }) } } }));
+    await rollUntrainedSkill.call(sheet);
+    expect(sheet._flushForm).toHaveBeenCalledTimes(2);
+    expect(sheet.actor.rollUntrainedSkill).toHaveBeenCalledWith(game.items.get('skill'));
+    expect(sheet.document.createEmbeddedDocuments).not.toHaveBeenCalled();
+  });
+
+  it('does not roll after cancellation or loss of ownership', async () => {
+    const sheet = makeSheet();
+    sheet.actor = { isOwner: true, items: new Map(), rollUntrainedSkill: vi.fn() };
+    sheet._flushForm = vi.fn(async () => true);
+    foundry.applications.api.DialogV2.wait.mockResolvedValueOnce('cancel').mockImplementationOnce(async () => {
+      sheet.actor.isOwner = false;
+      return '0';
+    });
+    await rollUntrainedSkill.call(sheet);
+    await rollUntrainedSkill.call(sheet);
+    expect(sheet.actor.rollUntrainedSkill).not.toHaveBeenCalled();
+  });
+
+  it('cancels the roll options after selecting an untrained Skill without rolling', async () => {
+    const sheet = makeSheet();
+    sheet.actor = { isOwner: true, items: new Map(), rollUntrainedSkill: vi.fn() };
+    sheet._flushForm = vi.fn(async () => true);
+    foundry.applications.api.DialogV2.wait
+      .mockImplementationOnce(async dialog => dialog.buttons[0].callback(null, {
+        form: { elements: { namedItem: () => ({ value: '0' }) } },
+      }))
+      .mockResolvedValueOnce(null);
+    await rollUntrainedSkill.call(sheet, { shiftKey: true });
+    expect(sheet.actor.rollUntrainedSkill).not.toHaveBeenCalled();
+  });
+});
+
+describe('Spell roll options', () => {
+  const castSpell = CreatureSheet.DEFAULT_OPTIONS.actions.castSpell;
+  const attack = ActorSheetBase.DEFAULT_OPTIONS.actions.rollAttack;
+  const hotlist = PcSheet.DEFAULT_OPTIONS.actions.useHotlist;
+  beforeEach(() => vi.clearAllMocks());
+
+  it('cancels before casting and passes accepted options to the cast', async () => {
+    const sheet = makeSheet();
+    const spell = { type: 'spell', system: { checkType: 'attack' } };
+    sheet._itemFromTarget = vi.fn(() => spell);
+    sheet._flushForm = vi.fn(async () => true);
+    sheet.document.castSpell = vi.fn();
+    foundry.applications.api.DialogV2.wait
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ mode: 'adv', modifier: '-2', difficulty: '0' });
+    await castSpell.call(sheet, { shiftKey: true }, {});
+    expect(sheet.document.castSpell).not.toHaveBeenCalled();
+    await castSpell.call(sheet, { shiftKey: true }, {});
+    expect(sheet.document.castSpell).toHaveBeenCalledWith(spell, {
+      checkOptions: { mode: 'adv', modifier: -2, difficulty: 0 },
+    });
+  });
+
+  it('does not prompt for passive spells', async () => {
+    const sheet = makeSheet();
+    const spell = { type: 'spell', system: { checkType: 'passive' } };
+    sheet._itemFromTarget = vi.fn(() => spell);
+    sheet._flushForm = vi.fn(async () => true);
+    sheet.document.castSpell = vi.fn();
+    await castSpell.call(sheet, { shiftKey: true }, {});
+    expect(foundry.applications.api.DialogV2.wait).not.toHaveBeenCalled();
+    expect(sheet.document.castSpell).toHaveBeenCalledWith(spell);
+  });
+
+  it('cancels linked spell attacks and hotlist casts before dispatch', async () => {
+    const sheet = makeSheet();
+    const spell = { id: 's', type: 'spell', system: { checkType: 'attack', linkedItemIds: ['a'] } };
+    const item = { id: 'a', type: 'attack', system: { linkedItemIds: ['s'] } };
+    sheet.document.type = 'pc';
+    sheet.document.system = {};
+    sheet.document.items = { contents: [item, spell] };
+    sheet.document.rollAttack = vi.fn();
+    sheet.document.useHotlistItem = vi.fn();
+    sheet._flushForm = vi.fn(async () => true);
+    sheet._itemFromTarget = vi.fn().mockReturnValueOnce(item).mockReturnValueOnce(spell);
+    foundry.applications.api.DialogV2.wait.mockResolvedValue(null);
+    await attack.call(sheet, { shiftKey: true }, { dataset: { roll: 'toHit' } });
+    await hotlist.call(sheet, { shiftKey: true }, {});
+    expect(sheet.document.rollAttack).not.toHaveBeenCalled();
+    expect(sheet.document.useHotlistItem).not.toHaveBeenCalled();
+  });
+
+  it('does not prompt for damage', async () => {
+    const sheet = makeSheet();
+    sheet.document.type = 'pc';
+    sheet.document.items = { contents: [] };
+    sheet.document.rollAttack = vi.fn();
+    sheet._flushForm = vi.fn(async () => true);
+    const item = { type: 'attack', system: {} };
+    sheet._itemFromTarget = vi.fn(() => item);
+    await attack.call(sheet, { shiftKey: true }, { dataset: { roll: 'damage' } });
+    expect(foundry.applications.api.DialogV2.wait).not.toHaveBeenCalled();
+    expect(sheet.document.rollAttack).toHaveBeenCalledWith(item, 'damage', {});
+  });
+});
+
 describe.each([['Crawler', PcSheet], ['Mob', MobSheet]])('%s combined Skill and Spell creation', (_name, Sheet) => {
   beforeEach(() => vi.clearAllMocks());
 
@@ -385,8 +678,8 @@ describe.each([['Crawler', PcSheet], ['Mob', MobSheet]])('%s combined Skill and 
   };
 
   it.each([
-    ['skill', 'icons/svg/book.svg'],
-    ['spell', 'icons/svg/daze.svg'],
+    ['skill', 'icons/sundries/books/book-simple-brown.webp'],
+    ['spell', 'icons/magic/symbols/runes-star-orange.webp'],
   ])('creates and opens a separate %s Item', async (type, img) => {
     const sheet = makeSheet();
     const render = vi.fn();
@@ -461,7 +754,7 @@ describe('Crawler inventory item creation', () => {
     expect(template).not.toContain('inv-add-weapon');
   });
 
-  it.each(['gear', 'weapon'])('creates and opens the selected %s item', async type => {
+  it.each(['gear', 'weapon', 'lootBox'])('creates and opens the selected %s item', async type => {
     const sheet = makeSheet();
     const render = vi.fn();
     sheet.document.createEmbeddedDocuments.mockResolvedValue([{ sheet: { render } }]);
@@ -469,14 +762,16 @@ describe('Crawler inventory item creation', () => {
     await chooseItem.call(sheet);
     expect(foundry.applications.api.DialogV2.wait).toHaveBeenCalledOnce();
     const dialog = foundry.applications.api.DialogV2.wait.mock.calls[0][0];
-    expect(dialog.buttons.map(button => button.action)).toEqual(['gear', 'weapon', 'cancel']);
-    expect(dialog.buttons.map(button => button.label)).toEqual(['TYPES.Item.gear', 'TYPES.Item.weapon', 'DCC.Inventory.Cancel']);
+    expect(dialog.buttons.map(button => button.action)).toEqual(['gear', 'weapon', 'lootBox', 'cancel']);
+    expect(dialog.buttons.map(button => button.label)).toEqual(['TYPES.Item.gear', 'TYPES.Item.weapon', 'TYPES.Item.lootBox', 'DCC.Inventory.Cancel']);
     expect(dialog.modal).toBe(true);
     expect(dialog.rejectClose).toBe(false);
     expect(sheet.document.createEmbeddedDocuments).toHaveBeenCalledWith('Item', [{
       type,
       name: 'DCC.Items.New',
-      ...(type === 'gear' ? { img: 'icons/svg/chest.svg' } : {}),
+      ...(type === 'gear' ? { img: 'icons/containers/bags/pouch-simple-brown.webp' } : {}),
+      ...(type === 'weapon' ? { img: 'icons/weapons/swords/sword-guard-worn-purple.webp' } : {}),
+      ...(type === 'lootBox' ? { img: 'icons/containers/chest/chest-reinforced-steel-brown.webp' } : {}),
     }]);
     expect(render).toHaveBeenCalledWith(true);
   });
@@ -532,7 +827,7 @@ describe('Crawler inventory item creation', () => {
     expect(sheet.document.createEmbeddedDocuments).toHaveBeenCalledWith('Item', [{
       type: 'attack',
       name: 'DCC.Items.New',
-      img: 'icons/svg/combat.svg',
+      img: 'icons/weapons/swords/swords-short.webp',
     }]);
     expect(render).toHaveBeenCalledWith(true);
     sheet.document.createEmbeddedDocuments.mockClear();
@@ -541,9 +836,11 @@ describe('Crawler inventory item creation', () => {
   });
 
   it.each([
-    ['skill', 'icons/svg/book.svg'],
-    ['spell', 'icons/svg/daze.svg'],
-    ['gear', 'icons/svg/chest.svg'],
+    ['skill', 'icons/sundries/books/book-simple-brown.webp'],
+    ['spell', 'icons/magic/symbols/runes-star-orange.webp'],
+    ['weapon', 'icons/weapons/swords/sword-guard-worn-purple.webp'],
+    ['gear', 'icons/containers/bags/pouch-simple-brown.webp'],
+    ['lootBox', 'icons/containers/chest/chest-reinforced-steel-brown.webp'],
   ])('uses the default %s icon for shared item creation', async (type, img) => {
     const sheet = makeSheet();
     sheet.document.createEmbeddedDocuments.mockResolvedValue([{ sheet: { render: vi.fn() } }]);

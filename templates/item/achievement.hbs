@@ -1,0 +1,39 @@
+<section class="dcc-item-body">
+  {{> "systems/dungeon-crawler-carl/templates/item/partials/header.hbs"}}
+  <div class="dcc-box dcc-item-section">
+    <div class="dcc-bar">{{typeLabel}}</div>
+    <div class="dcc-item-grid">
+      {{formGroup systemFields.source value=systemSource.source rootId=rootId}}
+      <div class="dcc-item-flags">
+        {{formGroup systemFields.claimed value=systemSource.claimed rootId=rootId}}
+      </div>
+    </div>
+  </div>
+  <div class="dcc-box dcc-item-section dcc-item-rewards">
+    <div class="dcc-bar" id="{{rootId}}-reward-label">{{localize "DCC.ItemSheet.Rewards"}}</div>
+    {{#if editable}}
+    {{formInput systemFields.reward value=systemSource.reward enriched=rewardHTML toggled=true}}
+    {{else}}
+    <div class="dcc-item-view" role="group" aria-labelledby="{{rootId}}-reward-label">{{#if rewardEmpty}}<span class="dcc-item-empty">&mdash;</span>{{else}}{{{rewardHTML}}}{{/if}}</div>
+    {{/if}}
+    <div class="dcc-reward-inventory">
+    {{> "systems/dungeon-crawler-carl/templates/item/partials/contents.hbs"}}
+    {{#if editable}}
+    <div class="dcc-reward-actions">
+      <button type="button" class="dcc-addbtn" data-action="addRewardContent">
+        <i class="fa-solid fa-plus" aria-hidden="true"></i> {{localize "DCC.ItemSheet.AddContent"}}
+      </button>
+      {{#if showClaim}}
+      <button type="button" class="dcc-addbtn" data-action="claimRewards">
+        <i class="fa-solid fa-gift" aria-hidden="true"></i> {{localize "DCC.ItemSheet.ClaimRewards"}}
+      </button>
+      {{/if}}
+      {{#if systemSource.claimed}}
+      <span class="dcc-reward-claimed">{{localize "DCC.ItemSheet.RewardsClaimed"}}</span>
+      {{/if}}
+    </div>
+    {{/if}}
+    </div>
+  </div>
+  {{> "systems/dungeon-crawler-carl/templates/item/partials/description.hbs"}}
+</section>

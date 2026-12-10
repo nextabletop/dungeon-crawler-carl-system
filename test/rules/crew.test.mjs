@@ -394,6 +394,20 @@ describe('crewSkillCard (R20 crewSkillRollFields)', () => {
     expect(r.fields.tag).toBe('Passive');
     expect(r.fields.note).toBe('aboard Warthog · Always active.');
   });
+  it('shows active crew Skill descriptions only when enabled', () => {
+    for (const mob of [false, true]) {
+      const r = crewSkillCard({
+        crewName: 'Carl', skill: { name: 'Gunnery', bonus: 3, description: 'Long description.' },
+        mob, vehicleName: 'Warthog',
+      }, t);
+      expect(r.fields.note).toBe('aboard Warthog');
+      const enabled = crewSkillCard({
+        crewName: 'Carl', skill: { name: 'Gunnery', bonus: 3, description: 'Long description.' },
+        mob, vehicleName: 'Warthog', showNotes: true,
+      }, t);
+      expect(enabled.fields.note).toBe('aboard Warthog · Long description.');
+    }
+  });
   it('exempt skill: plain roll, no penalty line', () => {
     const r = crewSkillCard({ crewName: 'Carl', skill: { name: 'Driving', bonus: 8 }, mob: false, vehicleName: 'Warthog', penalty: 0 }, t);
     expect(r.roll).toBe('1d20 + 8');

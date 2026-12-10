@@ -25,6 +25,10 @@ export default class AttackModel extends BaseItemModel {
       mobToHitNone: bool(false),
       mobNoDamage: bool(false),
       primarySkillId: str(),
+      pendingSkillName: str(null, { nullable: true }),
+      damageEffectId: str(),
+      aimingSkillId: str(),
+      attackKind: str('', { choices: ['', 'melee', 'ranged'], blank: true }),
       skillUses: new ArrayField(new SchemaField({
         label: str(),
         skillId: str(),
@@ -50,6 +54,9 @@ export default class AttackModel extends BaseItemModel {
     if ((await super._preUpdate(changes, options, user)) === false) return false;
     const actor = this.parent?.parent;
     const system = changes.system;
+    if (system && Object.hasOwn(system, 'primarySkillId') && system.primarySkillId !== this.primarySkillId) {
+      system.pendingSkillName = '';
+    }
     if (actor?.type !== 'mob' || actor.system?.mobCrawlerAttacks || !system || (!Object.hasOwn(system, 'mobToHitBase') && !Object.hasOwn(system, 'mobToHitNone'))) return;
     const base = Object.hasOwn(system, 'mobToHitBase') ? system.mobToHitBase : this.mobToHitBase;
     if (base != null) return;

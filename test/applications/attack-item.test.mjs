@@ -4,18 +4,19 @@ import { describe, expect, it } from 'vitest';
 const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
 
 describe('Attack Item registration and sheet', () => {
-  it('shows inline damage fields only on attack-marked Skills/Spells, without a separate section', () => {
+  it('shows inline damage fields on Attack Skills/Spells and the base die on Damage Effects', () => {
     for (const type of ['skill', 'spell']) {
       const template = read(`../../templates/item/${type}.hbs`);
       expect(template).not.toContain('partials/attack-defaults.hbs');
       expect(template).not.toContain('DCC.ItemSheet.AttackDefaults');
-      const damageFields = template.match(/{{#if systemSource\.isAttack}}([\s\S]*?){{\/if}}/)?.[1];
-      expect(damageFields).toBeDefined();
+      expect(template).toContain(type === 'skill'
+        ? '{{#if (or systemSource.isAttack systemSource.damageEffectFor)}}'
+        : '{{#if systemSource.isAttack}}');
       for (const field of ['die', 'damageStat', 'damageType']) {
-        expect(damageFields).toContain(`systemFields.attackDefaults.fields.${field} value=systemSource.attackDefaults.${field}`);
-        expect(damageFields).toContain(`label=(localize "DCC.Item.FIELDS.${field}.label")`);
+        expect(template).toContain(`systemFields.attackDefaults.fields.${field} value=systemSource.attackDefaults.${field}`);
+        expect(template).toContain(`label=(localize "DCC.Item.FIELDS.${field}.label")`);
       }
-      expect(damageFields).toContain('options=selectOptions.damageStat');
+      expect(template).toContain('options=selectOptions.damageStat');
     }
   });
   it('hides hotlist controls on Mob-owned items without removing their stored values', () => {

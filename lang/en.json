@@ -13,10 +13,34 @@
       "gear": "Gear",
       "attack": "Attack",
       "race": "Race",
-      "class": "Class"
+      "class": "Class",
+      "achievement": "Achievement",
+      "lootBox": "Loot Box"
     }
   },
   "DCC": {
+    "LootBox": {
+      "Tier": {
+        "generic": "Generic",
+        "bronze": "Bronze",
+        "silver": "Silver",
+        "gold": "Gold",
+        "platinum": "Platinum",
+        "legendary": "Legendary",
+        "celestial": "Celestial"
+      },
+      "Contents": "Contents",
+      "Open": "Open Box",
+      "HiddenContents": "Contents are hidden until the box is opened.",
+      "GMContents": "Only the GM can prepare Loot Box contents.",
+      "CrawlerOnly": "Only the owning Crawler can open this Loot Box.",
+      "NoLongerOwned": "This Loot Box is no longer in the Crawler's inventory.",
+      "Empty": "This Loot Box has no contents. Ask the GM to prepare it before opening.",
+      "IncompleteGrant": "Not all contents could be granted. The Loot Box was not opened.",
+      "RemoveFailed": "The Loot Box could not be removed. Its contents will be rolled back.",
+      "RollbackFailed": "Loot Box opening failed and its contents could not be fully rolled back. Ask the GM to check the inventory before retrying.",
+      "Opened": "Opened {name}: added {count} Item(s) to {actor}."
+    },
     "Token": {
       "InvalidHealthBar": "Enter a valid Health Bar slot value.",
       "HealthBarMigrationFailed": "Could not update existing token Health Bars. See the console; the migration will retry next time the world opens."
@@ -108,11 +132,15 @@
     },
     "Effect": {
       "ChangeType": "DCC Modifier",
+      "SkillChangeType": "DCC Skill",
+      "SkillSourceAmbiguous": "Multiple definitions match {name}; a blank Skill was created. Edit its details on the sheet.",
       "ItemTargetLabel": "Target an owned item and aspect",
       "ItemTargetChoose": "Choose an owned item target",
+      "AttributeKey": "Attribute key or Skill name",
       "ItemTargetEmpty": "No eligible owned items",
       "ItemTargetUnowned": "Owned item targets can be selected when this effect belongs to an actor.",
       "ItemTargetOption": "{name} — {aspect} ({type}, {id})",
+      "GrantSkillSummary": "Grant Skill: {name} Rank",
       "Aspect": {
         "to_hit": "To-Hit",
         "damage": "Damage",
@@ -129,6 +157,9 @@
     },
     "Item": {
       "FIELDS": {
+        "tier": {
+          "label": "Loot Box Tier"
+        },
         "description": {
           "label": "Description"
         },
@@ -137,6 +168,17 @@
         },
         "upgrades": {
           "label": "Upgrades"
+        },
+        "reward": {
+          "label": "Reward"
+        },
+        "claimed": {
+          "label": "Rewards Claimed",
+          "hint": "Rewards were already added to the Crawler. Clear this to allow claiming again."
+        },
+        "source": {
+          "label": "Source",
+          "placeholder": "e.g. Appendix 3 Achievements"
         },
         "onHotlist": {
           "label": "On Hotlist"
@@ -186,13 +228,9 @@
         "slot": {
           "label": "Slot"
         },
-        "active": {
-          "label": "Active",
-          "hint": "Its modifiers apply even in the pack (worn items are always active)."
-        },
         "accessory": {
           "label": "Accessory",
-          "hint": "Listed under Accessories while active."
+          "hint": "Listed under Accessories while worn or held."
         },
         "gunnerSlot": {
           "label": "Gunner Slot",
@@ -204,8 +242,7 @@
           "placeholder": "e.g. Gunnery"
         },
         "mark": {
-          "label": "Advancement Mark",
-          "hint": "Set when you use this skill."
+          "label": "Advancement Mark"
         },
         "enabled": {
           "label": "Enable Modifiers",
@@ -222,6 +259,18 @@
         },
         "class": {
           "label": "Class"
+        },
+        "damageEffectFor": {
+          "label": "Damage Effect For",
+          "hint": "Attack Skill names separated by semicolons.",
+          "placeholder": "e.g. Pugilism"
+        },
+        "damageEffectMode": {
+          "label": "Damage Effect Calculation"
+        },
+        "attackKind": {
+          "label": "Attack Type",
+          "hint": "Automatic uses the linked Skill's printed Attack trait."
         },
         "range": {
           "label": "Range",
@@ -262,6 +311,19 @@
     },
     "ItemSheet": {
       "Attack": "Attack",
+      "EditAttack": "Edit Attack",
+      "CreateAttack": "Create Attack",
+      "WeaponAttackDefaultsHint": "These defaults are copied to a linked Attack when the Weapon is added to an Actor.",
+      "WeaponAttackOwnedHint": "Edit the linked Attack to change this Weapon's attack on this Actor.",
+      "SpellAttackDefaultsHint": "These defaults are copied to a linked Attack when this attack Spell is added to an Actor.",
+      "SpellAttackOwnedHint": "Edit the linked Attack to change this Spell's attack on this Actor. Its Rank follows the Spell.",
+      "AttackUnavailable": "This Item has no linked Attack.",
+      "WeaponSkillMissing": "The Weapon's Attack was created at Rank 0 because the Skill \"{skill}\" is not on this Actor. Select a Skill on the Weapon sheet.",
+      "WeaponSkillAmbiguous": "More than one owned Skill is named \"{skill}\". Select the intended Skill on the Weapon sheet.",
+      "WeaponSkillUnresolved": "The Weapon's Skill is missing or ambiguous. Select an owned Skill or None, then apply the selection.",
+      "PendingWeaponSkill": "Unresolved: {skill}",
+      "ApplyWeaponSkill": "Apply",
+      "WeaponSkillSearchHint": "Search available Skills or enter a custom Skill name. Matching occurs when the Weapon is added to an Actor.",
       "Inventory": "Inventory",
       "VehicleWeapon": "Vehicle Weapon",
       "VehicleAttack": "Vehicle Attack",
@@ -276,7 +338,22 @@
       "SkillUses": "Skill Uses",
       "PrimarySkill": "Primary Skill",
       "PrimarySkillHint": "The Skill or Spell whose effective Rank this Attack uses. The Attack ability remains the default ability.",
-      "MissingPrimarySkill": "The selected primary Skill or Spell is missing. This Attack uses Rank 0.",
+      "DamageEffect": "Damage Effect",
+      "AttackKind": {
+        "automatic": "Automatic",
+        "melee": "Melee",
+        "ranged": "Ranged"
+      },
+      "DamageEffectMode": {
+        "normal": "Additive",
+        "powerfulStrike": "Powerful Strike",
+        "smush": "Smush",
+        "skullcracker": "Skullcracker"
+      },
+      "InvalidDamageEffect": "Missing, untrained, or incompatible Damage Effect",
+      "InvalidPowerfulStrikeFormula": "Powerful Strike requires additive dice and flat numbers in the base damage formula.",
+      "RankDamageDice": "Rank Damage Dice",
+      "MissingPrimarySkill": "The primary Skill or Spell is missing or unresolved. Select an owned Skill.",
       "MissingSkill": "The selected Skill or Spell is missing. This use rolls at Rank 0.",
       "MissingSkillOption": "Missing ({id})",
       "UseLabel": "Use Label",
@@ -290,7 +367,27 @@
       "UnownedAttack": "Add this Attack to an Actor before linking a source.",
       "Notes": "Notes",
       "Upgrades": "Upgrades",
+      "UpgradeTiers": "Rank Upgrades",
+      "UpgradeTiersHint": "Unlocks use effective Rank. Damage dice apply to linked Attacks; Rank damage dice use the Attack Skill's Rank. Descriptions do not apply other effects automatically.",
+      "UpgradeDescription": "Upgrade description",
+      "UpgradeNotes": "Additional Upgrade Information",
+      "UpgradeUnlocked": "Unlocked",
+      "UpgradeLocked": "Locked",
+      "AddUpgradeTier": "Add Rank Upgrade",
+      "DeleteUpgradeTier": "Delete Rank Upgrade",
       "NotesEffects": "Notes & Effects",
+      "Rewards": "Rewards",
+      "AddContent": "Add Content",
+      "DeleteContent": "Delete Content",
+      "ContentName": "Item name",
+      "UnlinkContent": "Unlink Item",
+      "DropContent": "Optional: drop an Item here to link it. Unlinked names create Gear Items when collected.",
+      "NoContents": "No contents added.",
+      "InvalidContent": "Only Items other than Achievements, Races and Classes can be added as contents.",
+      "ClaimRewards": "Claim Rewards",
+      "RewardsClaimed": "Claimed",
+      "RewardsClaimedNotice": "Added {count} reward Item(s) to {name}.",
+      "MissingContents": "Missing reward content: {ids}",
       "Flags": "Flags"
     },
     "Drop": {
@@ -326,8 +423,8 @@
       "ChatExtras": "Attack and Spell Chat Cards",
       "ShowRangeInChat": "Show Range in chat",
       "ShowRangeInChatHint": "Show Range on Attack rolls and Spell casts.",
-      "ShowNotesInChat": "Show Notes in chat",
-      "ShowNotesInChatHint": "Show Attack Notes & Effects and Spell Notes & Upgrades on their cards."
+      "ShowNotesInChat": "Show Notes on rolls",
+      "ShowNotesInChatHint": "Show Attack and Spell notes on roll cards; off by default. Passive Spell descriptions remain visible."
     },
     "Setting": {
       "GmScreen": {
@@ -377,7 +474,39 @@
       "inventory": "Inventory",
       "skills": "Skills",
       "bio": "Bio",
+      "achievements": "Achievements",
       "settings": "Settings"
+    },
+    "Achievement": {
+      "Add": "Add Achievement",
+      "Edit": "Edit Achievement",
+      "Delete": "Delete Achievement",
+      "Empty": "No achievements yet."
+    },
+    "KillRecord": {
+      "Title": "Kill Record",
+      "Bosses": "Boss Kills",
+      "Crawlers": "Crawler Kills",
+      "LeaderboardCrawlers": "Leaderboard Crawler Kills"
+    },
+    "Smush": {
+      "target": "Smush requires exactly one selected target.",
+      "unavailable": "The selected target's Health Bar cannot be verified.",
+      "aboveThreshold": "The selected target is above the Health Bar threshold for Smush."
+    },
+    "Skullcracker": {
+      "target": "Skullcracker requires exactly one selected target.",
+      "unavailable": "The attacker's or target's size cannot be verified.",
+      "differentSize": "Skullcracker requires a target of the same size."
+    },
+    "Aiming": {
+      "Title": "Aiming",
+      "Invalid": "Aiming requires a trained Aiming Skill and a ranged Attack.",
+      "Incompatible": "Aiming cannot be combined with Powerful Strike.",
+      "UnsupportedSpell": "Aiming is not yet supported for Spell casts.",
+      "DifficultyRequired": "Aiming requires at most one visible target and a known Difficulty. Shift-click to enter a Difficulty.",
+      "SuccessRequired": "Roll a successful aimed attack against the same target before rolling damage.",
+      "MissingDamage": "The Aiming Skill has no configured base damage die."
     },
     "Header": {
       "Type": "Type",
@@ -444,10 +573,23 @@
       "Modifier": "Stat Mod",
       "Edit": "Edit ability scores"
     },
+    "Untrained": {
+      "Title": "Untrained Skill",
+      "Description": "Choose an unowned Attack or Utility Skill. Roll with Disadvantage using its Stat modifier; no Skill is added to your sheet.",
+      "Skill": "Skill",
+      "WorldSkill": "{name} (World)",
+      "CardLabel": "Untrained: Disadvantage",
+      "NoSkills": "No unowned active Skills are available. Add Skills to the world or enable a Skill compendium.",
+      "SelectSkill": "Select a Skill to roll.",
+      "Unavailable": "The selected Skill is no longer available.",
+      "InvalidSkill": "Select an available active Skill for a Crawler you own.",
+      "AlreadyOwned": "This Crawler already owns that Skill. Use its Skill row instead.",
+      "InvalidStat": "The Skill's Stat modifier is unavailable."
+    },
     "Roll": {
       "Ability": "Ability",
       "Defense": "Defense",
-      "AbilityLabel": "Roll {stat} check",
+      "AbilityLabel": "Roll {stat} check (Shift-click for options)",
       "ToHit": "To Hit",
       "Damage": "Damage",
       "NoDamage": "No Damage",
@@ -455,13 +597,50 @@
       "Cast": "Cast",
       "Post": "Post"
     },
+    "TargetOutcome": {
+      "Anonymous": "Target {number}",
+      "Pending": "Pending GM resolution"
+    },
+    "RollOptions": {
+      "Title": "Roll Options",
+      "Mode": "Additional Advantage / Disadvantage",
+      "Normal": "Normal",
+      "normal": "Normal",
+      "Advantage": "Advantage",
+      "adv": "Advantage",
+      "Disadvantage": "Disadvantage",
+      "dis": "Disadvantage",
+      "Modifier": "Situational Modifier",
+      "Difficulty": "Difficulty (optional)",
+      "Roll": "Roll",
+      "Invalid": "Enter whole numbers for the modifier and difficulty.",
+      "Hint": "Shift-click for roll options",
+      "Breakdown": "d20: {die} · Other modifiers (including dice): {base} · Situational: {modifier}",
+      "Degree": {
+        "criticalSuccess": "Critical Hit",
+        "amazingSuccess": "Amazing Success",
+        "success": "Standard Success",
+        "nearMiss": "Near Miss Fail",
+        "failure": "Standard Fail",
+        "majorFailure": "Major Fail",
+        "criticalFailure": "Critical Fail"
+      }
+    },
     "Health": {
       "Bar": "Health Bar",
+      "Edit": "Edit Health Bar",
       "Dying": "Dying",
       "Dead": "Dead",
       "Slot": "Slot {n}",
-      "HealthPointsShort": "HP",
-      "HealSlot": "Heal slot"
+      "HealthPointsShort": "HP"
+    },
+    "Shield": {
+      "Bar": "Shield Bar",
+      "Show": "Show Shield Bar",
+      "Edit": "Edit Shield Bar",
+      "Slots": "Shield Slots",
+      "HealthPerSlot": "Shield Health per Slot",
+      "Slot": "Shield slot {n}"
     },
     "Mana": {
       "Label": "Mana",
@@ -473,7 +652,7 @@
       "DexterityModifier": "Dex Mod",
       "Buffs": "Buffs",
       "EvadeTotal": "Evade Total",
-      "EvadeRollTooltip": "Roll Evade: 1d20 + Dex Mod + Evade modifiers",
+      "EvadeRollTooltip": "Roll Evade: 1d20 + Dex Mod + Evade modifiers (Shift-click for options)",
       "Edit": "Edit",
       "EditCombat": "Edit Combat fields",
       "Move": "Move",
@@ -499,6 +678,8 @@
       "Attacks": "Attacks",
       "Skills": "Skills",
       "SkillsAndSpells": "Skills & Spells",
+      "TemporaryGearSkill": "Temporary Skill granted by active gear",
+      "WeaponStored": "Stored",
       "AddSkillOrSpell": "Add Skill / Spell",
       "ChooseSkillOrSpell": "Choose whether to create a Skill or a Spell.",
       "NoSkillsOrSpells": "No skills or spells.",
@@ -523,12 +704,13 @@
       "EnabledTooltip": "Enabled: this item's modifiers apply",
       "Mark": "Mark",
       "MarkTooltip": "Advancement mark — set when you use this skill",
+      "ToggleDetails": "Show or hide details for {name}",
       "Edit": "Edit Item",
       "Delete": "Delete Item",
-      "RollTooltip": "Roll 1d20 + skill bonus",
+      "RollTooltip": "Roll 1d20 + skill bonus (Shift-click for options)",
       "PostPassiveTooltip": "Post this Passive skill without rolling",
-      "CastTooltip": "Cast: 1d20 + skill bonus, spends mana",
-      "CastTooltipNoMana": "Cast: 1d20 + skill bonus",
+      "CastTooltip": "Cast: 1d20 + skill bonus, spends mana (Shift-click for options)",
+      "CastTooltipNoMana": "Cast: 1d20 + skill bonus (Shift-click for options)",
       "CastPassiveTooltip": "Cast this Passive spell without rolling, spends mana",
       "SkillCheck": "Skill Check",
       "SkillCheckTooltip": "Roll 1d20 against base Rank; equal or higher succeeds",
@@ -736,8 +918,17 @@
       "Label": "⚠ Unresolved modifiers:",
       "Tooltip": "These modifiers target nothing on this actor and were not applied."
     },
+    "SlotGroup": {
+      "Stored": "Stored",
+      "Worn": "Worn",
+      "Held": "Held"
+    },
     "Slot": {
       "pack": "Pack",
+      "held": "Held",
+      "twoHands": "Two-Hands",
+      "leftHand": "Left Hand",
+      "rightHand": "Right Hand",
       "head": "Head",
       "torso": "Torso",
       "arms": "Arms",
@@ -754,18 +945,18 @@
       "Accessories": "Accessories",
       "AccessoryCount": "{n}/{cap}",
       "DollSlot": "{slot}: {name}",
-      "SlotConflict": "Another item fills this slot on the paper doll; this one still counts as worn (active)",
-      "NoAccessories": "No accessories. Tick Accessory on an active item.",
+      "SlotConflict": "Another item fills this slot on the paper doll",
+      "NoAccessories": "No accessories. Tick Accessory on a worn or held item.",
       "NoItems": "No gear or weapons.",
       "Quantity": "Qty",
       "Slot": "Slot",
       "Active": "Active",
-      "ActiveTooltip": "Active: this item's effects apply even in the pack (worn items are always active)",
       "Accessory": "Acc",
-      "AccessoryTooltip": "Accessory: listed under Accessories while the item is active"
+      "AccessoryTooltip": "Accessory: listed under Accessories while the item is worn or held"
     },
     "Hotlist": {
       "Label": "Hotlist",
+      "Collapse": "Collapse Hotlist",
       "Short": "Hot",
       "Toggle": "Show on the hotlist (first {cap})",
       "Cell": "{name} — {action}",
