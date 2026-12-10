@@ -30,6 +30,14 @@ export default class DCCActor extends foundry.documents.Actor {
   async _preCreate(data, options, user) {
     const allowed = await super._preCreate(data, options, user);
     if (allowed === false) return false;
+    // Foundry only enables token vision and linking by default for the "character" type.
+    if (this.type === 'pc' && !this.prototypeToken?.sight?.enabled && !data.prototypeToken?.sight) {
+      this.updateSource({
+        'prototypeToken.sight.enabled': true,
+        'prototypeToken.actorLink': true,
+        'prototypeToken.disposition': 1
+      });
+    }
     if (options.fromCompendium && !this.inCompendium && ['pc', 'mob', 'vehicle'].includes(this.type)
       && this.prototypeToken?.bar1?.attribute === 'healthPoints') {
       this.updateSource({ 'prototypeToken.bar1.attribute': 'healthBar' });
