@@ -14,4 +14,8 @@ On Crawler sheets, select the **Hotlist** header to hide or show its shortcuts. 
 
 ## Install
 
-Istall it from Foundry's **Game Systems** tab using **Install System**.
+Install it from GitHub:
+
+1. In Foundry, open **Game Systems** and select **Install System**.
+2. Paste this into **Manifest URL** and select **Install**:
+   `https://github.com/nextabletop/foundry-dungeon-crawler-carl/releases/latest/download/system.json`
